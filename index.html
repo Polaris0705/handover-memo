@@ -198,9 +198,42 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px s
 .toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(27,31,35,.9);color:#fff;
   padding:10px 16px;border-radius:99px;font-size:14px;z-index:100;max-width:90vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
 .toast.show{opacity:1}
+.term-head,.side-brand,.side-new,.desk-only,#sidePh{display:none}
+.term-item small:empty{display:none}
+
+/* ───── PC 화면 (넓은 화면) ───── */
+@media (min-width:1000px){
+  nav.tabs{top:0;bottom:0;right:auto;width:220px;flex-direction:column;justify-content:flex-start;border-top:0;border-right:1px solid var(--line);
+    padding:20px 12px;gap:4px;background:#FAFBFB}
+  .side-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;padding:4px 10px 18px}
+  .side-brand img{width:30px;height:30px;border-radius:8px}
+  .side-new{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:#fff;border-radius:12px;padding:11px;font-weight:700;margin:0 0 14px}
+  .side-new svg{width:18px;height:18px}
+  .tab{flex:none;max-width:none;flex-direction:row;gap:10px;padding:10px 12px;border-radius:10px;font-size:15px}
+  .tab.on{background:var(--accent-weak)}
+  .fab{display:none}
+  .app{margin-left:220px}
+  body.tab-records .app{margin-right:min(520px,40vw)}
+  header.top{padding-top:16px}
+  main{padding-bottom:48px}
+  .wrap{max-width:860px}
+  #editor{left:auto;width:min(520px,40vw);border-left:1px solid var(--line);z-index:15}
+  #sidePh{position:fixed;top:0;right:0;bottom:0;width:min(520px,40vw);border-left:1px solid var(--line);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;color:var(--muted);text-align:center;gap:6px;background:#FAFBFB;z-index:14;padding:24px}
+  body:not(.tab-records) #editor,body:not(.tab-records) #sidePh{display:none!important}
+  .card.editing{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-weak)}
+  .term-head{display:grid;font-size:12.5px;color:var(--muted);padding:10px 4px 8px;border-bottom:1px solid var(--line);column-gap:14px}
+  .term-item,.term-head{grid-template-columns:150px 1.3fr 1fr 64px}
+  .term-item b,.term-item span,.term-item em,.term-item small{grid-row:auto;grid-column:auto}
+  .term-item small{justify-self:end}
+  .term-item:hover{background:var(--surface)}
+  .desk-only{display:block}
+  .toast{bottom:40px}
+  kbd{font-family:inherit;font-size:12px;background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px}
+}
 </style>
 </head>
-<body>
+<body class="tab-records">
 
 <div class="app" id="app">
   <header class="top">
@@ -234,17 +267,26 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px s
 <button id="fab" class="fab" aria-label="새로 만들기"><span data-i="plus"></span></button>
 
 <nav class="tabs">
+  <div class="side-brand"><img src="icons/icon-192.png" alt="">인계 메모</div>
+  <button class="side-new" id="sideNew" title="새 기록 (Alt+N)"><span data-i="plus"></span><span id="sideNewLabel">새 기록</span></button>
   <button class="tab on" data-tab="records"><span data-i="list"></span>기록</button>
   <button class="tab" data-tab="terms"><span data-i="book"></span>단어장</button>
   <button class="tab" data-tab="settings"><span data-i="gear"></span>설정</button>
 </nav>
 
+<!-- PC: 오른쪽 패널 안내 -->
+<div id="sidePh">
+  <div style="font-weight:700;color:var(--text);font-size:16px">기록을 고르거나 새로 작성하세요</div>
+  <div style="font-size:14px">카드의 편집·복제를 누르면 여기에서 바로 고칠 수 있어요</div>
+  <div style="font-size:13px;margin-top:10px"><kbd>Alt</kbd>+<kbd>N</kbd> 새 기록 · <kbd>Ctrl</kbd>+<kbd>F</kbd> 검색</div>
+</div>
+
 <!-- 기록 작성/편집 -->
 <div id="editor" class="sheet hidden">
   <div class="sheet-head">
-    <button class="btn-text" id="edCancel">취소</button>
+    <button class="btn-text" id="edCancel" title="닫기 (Esc)">취소</button>
     <h2 id="edTitle">새 기록</h2>
-    <button class="btn-text primary" id="edSave">저장</button>
+    <button class="btn-text primary" id="edSave" title="저장 (Ctrl+S)">저장</button>
   </div>
   <div class="sheet-body" id="edBody">
     <div class="wrap">
@@ -255,7 +297,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px s
   </div>
   <div class="sheet-tools">
     <button class="tool" id="edTplBtn"><span data-i="tpl"></span>서식</button>
-    <button class="tool" id="edTermBtn"><span data-i="book18"></span>단어</button>
+    <button class="tool" id="edTermBtn" title="단어 불러오기 (Ctrl+K)"><span data-i="book18"></span>단어</button>
     <button class="tool" id="edMemoBtn"><span data-i="note"></span>메모</button>
     <button class="tool" id="edPhotoBtn"><span data-i="img"></span>사진</button>
     <input type="file" id="edFile" accept="image/*" multiple hidden>
@@ -499,6 +541,10 @@ $$('.backdrop').forEach(b => b.addEventListener('click', e => {
   if ((e.target === b && !('noclose' in b.dataset)) || e.target.closest('[data-close]')) b.classList.add('hidden');
 }));
 
+const deskMQ = matchMedia('(min-width:1000px)');
+const isDesk = () => deskMQ.matches;
+deskMQ.addEventListener && deskMQ.addEventListener('change', () => document.body.classList.toggle('noscroll', !!ed && !isDesk()));
+
 /* ───────── 저장소 (IndexedDB) ───────── */
 let db;
 function openDB() {
@@ -628,6 +674,10 @@ async function compressImage(file) {
 /* ───────── 탭 ───────── */
 function setTab(t) {
   tab = t;
+  document.body.classList.remove('tab-records', 'tab-terms', 'tab-settings');
+  document.body.classList.add('tab-' + t);
+  $('#sideNew').classList.toggle('hidden', t === 'settings');
+  $('#sideNewLabel').textContent = t === 'terms' ? '단어 추가' : '새 기록';
   ['records', 'terms', 'settings'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== t));
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $('#fab').classList.toggle('hidden', t === 'settings');
@@ -654,7 +704,12 @@ $('#search').addEventListener('input', e => {
     else { state.tq = e.target.value; renderTerms(); }
   }, 150);
 });
-$('#fab').addEventListener('click', () => { if (tab === 'records') openEditor(null, 'new'); else if (tab === 'terms') openTermEdit(null); });
+function newItem() {
+  if (tab === 'settings') setTab('records');
+  if (tab === 'records') requestEditor(null, 'new'); else openTermEdit(null);
+}
+$('#fab').addEventListener('click', newItem);
+$('#sideNew').addEventListener('click', newItem);
 
 /* ───────── 기록 목록 ───────── */
 const PAGE = 30;
@@ -711,7 +766,7 @@ function recordWeight(r) {
 }
 function cardEl(r) {
   const el = document.createElement('article');
-  el.className = 'card'; el.dataset.id = r.id;
+  el.className = 'card' + (ed && ed.mode === 'edit' && ed.id === r.id ? ' editing' : ''); el.dataset.id = r.id;
   const long = recordWeight(r) > 16;
   const edited = r.updatedAt && r.updatedAt - r.createdAt > 60000;
   el.innerHTML =
@@ -732,8 +787,8 @@ $('#recList').addEventListener('click', async e => {
   switch (t.dataset.act) {
     case 'expand': { const c = card.querySelector('.card-body').classList.toggle('clamp'); t.textContent = c ? '펼치기' : '접기'; break; }
     case 'view': openViewer(r.images, +t.dataset.idx); break;
-    case 'edit': openEditor(r, 'edit'); break;
-    case 'dup': openEditor(r, 'dup'); break;
+    case 'edit': requestEditor(r, 'edit'); break;
+    case 'dup': requestEditor(r, 'dup'); break;
     case 'del':
       if (await ask('이 기록을 삭제할까요?\n삭제하면 되돌릴 수 없어요.', '삭제', true)) {
         await dbDel('records', r.id);
@@ -752,6 +807,14 @@ let lastField = null;
 let suppressLockUntil = 0;
 const edSnapshot = () => JSON.stringify(ed.blocks) + '|' + ed.images.map(i => i.id).join(',');
 
+function markEditing() {
+  $$('.card.editing').forEach(c => c.classList.remove('editing'));
+  if (ed && ed.mode === 'edit') { const c = document.querySelector(`.card[data-id="${CSS.escape(ed.id)}"]`); if (c) c.classList.add('editing'); }
+}
+async function requestEditor(r, mode) {
+  if (ed && edSnapshot() !== ed.orig && !(await ask('작성 중인 내용을 저장하지 않고 다른 기록을 열까요?', '열기', true))) return;
+  openEditor(r, mode);
+}
 function openEditor(r, mode) {
   const now = Date.now();
   ed = {
@@ -767,12 +830,12 @@ function openEditor(r, mode) {
   ed.orig = edSnapshot();
   lastField = null;
   $('#editor').classList.remove('hidden');
-  document.body.classList.add('noscroll');
-  renderBlocks(); renderEdImages();
+  if (!isDesk()) document.body.classList.add('noscroll');
+  renderBlocks(); renderEdImages(); markEditing();
   $('#edBody').scrollTop = 0;
-  if (mode === 'new') setTimeout(() => { const ta = $('#edBlocks .ta'); if (ta) ta.focus(); }, 60);
+  if (mode === 'new') { const ta = $('#edBlocks .ta'); if (ta) ta.focus(); }
 }
-function closeEditor() { $('#editor').classList.add('hidden'); document.body.classList.remove('noscroll'); ed = null; lastField = null; }
+function closeEditor() { $('#editor').classList.add('hidden'); document.body.classList.remove('noscroll'); ed = null; lastField = null; markEditing(); }
 
 function renderBlocks() {
   const n = ed.blocks.length;
@@ -882,6 +945,7 @@ let pickSort = settings.termSort;
 $('#edTermBtn').addEventListener('click', () => {
   state.pq = ''; $('#pickSearch').value = ''; pickSort = settings.termSort;
   renderPick(); openModal('#termPick');
+  if (isDesk()) $('#pickSearch').focus();
 });
 function renderPick() {
   $$('#pickSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === pickSort));
@@ -892,6 +956,7 @@ function renderPick() {
     '<p class="hint" style="padding:12px 4px">찾는 단어가 없어요.</p>';
 }
 $('#pickSearch').addEventListener('input', e => { state.pq = e.target.value; renderPick(); });
+$('#pickSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const f = $('#pickList .pick'); if (f) f.click(); } });
 $('#pickSort').addEventListener('click', e => { const c = e.target.closest('[data-sort]'); if (c) { pickSort = c.dataset.sort; renderPick(); } });
 $('#pickList').addEventListener('click', e => {
   const b = e.target.closest('[data-term]'); if (!b) return;
@@ -945,9 +1010,9 @@ function renderTerms() {
   $$('#termSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === settings.termSort));
   const q = state.tq.trim().toLowerCase();
   const list = sortTermList(q ? state.terms.filter(t => [t.term, t.full, t.ko].some(s => (s || '').toLowerCase().includes(q))) : state.terms, settings.termSort);
-  $('#termList').innerHTML = list.map(t => {
+  $('#termList').innerHTML = (list.length ? '<div class="term-head"><span>약어</span><span>영문 풀이</span><span>한글 뜻</span><span style="text-align:right">사용</span></div>' : '') + list.map(t => {
     const n = termCount(t);
-    return `<button class="term-item" data-id="${esc(t.id)}"><b>${esc(t.term)}</b><span>${esc(t.full)}</span><em>${esc(t.ko)}</em>${n ? `<small>${n}회</small>` : ''}</button>`;
+    return `<button class="term-item" data-id="${esc(t.id)}"><b>${esc(t.term)}</b><span>${esc(t.full)}</span><em>${esc(t.ko)}</em><small>${n ? n + '회' : ''}</small></button>`;
   }).join('');
   $('#termEmpty').classList.toggle('hidden', list.length > 0);
   updateCount();
@@ -1085,12 +1150,20 @@ function renderSettings() {
   </section>
   <section class="set"><h3>데이터</h3>
     <p class="hint" id="usage">기록 ${state.records.length}개</p>
-    <button class="set-btn danger" data-s="wipe">모든 기록 삭제</button>
+    <button class="set-btn danger" data-s="wipe">모든 기록 삭제<small>단어장·서식은 남아요</small></button>
+    <button class="set-btn danger" data-s="reset">앱 전체 초기화<small>처음 설치한 상태로</small></button>
+  </section>
+  <section class="set desk-only"><h3>PC 단축키</h3>
+    <p class="hint" style="line-height:2.1">
+      <kbd>Alt</kbd>+<kbd>N</kbd> 새 기록 (브라우저에 따라 <kbd>Ctrl</kbd>+<kbd>N</kbd>도 가능)<br>
+      <kbd>Ctrl</kbd>+<kbd>S</kbd> 저장 · <kbd>Ctrl</kbd>+<kbd>K</kbd> 단어 불러오기 · <kbd>Ctrl</kbd>+<kbd>F</kbd> 검색 · <kbd>Esc</kbd> 닫기<br>
+      Mac은 <kbd>Ctrl</kbd> 대신 <kbd>⌘</kbd>
+    </p>
   </section>
   <section class="set"><h3>안내</h3>
     <p class="hint">환자 실명 대신 병상 번호와 이니셜을 쓰는 걸 권해요. PIN은 화면 잠금이며 기록 자체를 암호화하지는 않아요.</p>
     ${installPrompt ? '<button class="set-btn" data-s="install">홈 화면에 앱 설치</button>' : ''}
-    <p class="ver">인계 메모 v1.2</p>
+    <p class="ver">인계 메모 v1.3</p>
   </section>`;
   $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
   if (navigator.storage && navigator.storage.estimate) {
@@ -1129,11 +1202,19 @@ $('#view-settings').addEventListener('click', async e => {
         await wipeRecords(); renderSettings(); toast('모든 기록을 삭제했어요');
       }
       break;
+    case 'reset': fullReset(); break;
     case 'install':
       if (installPrompt) { installPrompt.prompt(); installPrompt = null; renderSettings(); }
       break;
   }
 });
+async function fullReset(skipAsk) {
+  if (!skipAsk && !(await ask('앱을 처음 설치한 상태로 되돌릴까요?\n모든 기록·사진, 직접 추가한 단어, 서식, PIN과 보안 질문이 지워져요. 되돌릴 수 없어요.', '전체 초기화', true))) return;
+  try { if (db) db.close(); } catch (e) {}
+  await new Promise(r => { try { const q = indexedDB.deleteDatabase('handover-memo'); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch (e) { r(); } });
+  localStorage.removeItem('hm_settings'); localStorage.removeItem('hm_seeded');
+  location.reload();
+}
 async function wipeRecords() {
   await dbClear('records'); state.records.forEach(releaseImgs); state.records = []; computeCounts(); renderRecords();
 }
@@ -1255,7 +1336,7 @@ $('#rcCancel').addEventListener('click', () => closeModal('#rcModal'));
 $('#rcGiveUp').addEventListener('click', () => { closeModal('#rcModal'); giveUpReset(); });
 async function giveUpReset() {
   if (!(await ask('보안 질문 없이 PIN을 초기화하려면 이 기기에 저장된 모든 인계 기록과 사진을 삭제해야 해요.\n단어장과 서식은 남아요. 계속할까요?', '기록 삭제 후 초기화', true))) return;
-  await wipeRecords();
+  try { await wipeRecords(); } catch (e) { await fullReset(true); return; }
   Object.assign(settings, { pinHash: null, pinSalt: null, pinLen: 0, sqQ: null, sqHash: null, sqSalt: null }); saveSettings();
   lock.until = 0; lock.fails = 0; clearInterval(cdTimer);
   openLock('setup');
@@ -1379,6 +1460,29 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+/* ───────── 단축키 ───────── */
+document.addEventListener('keydown', e => {
+  if (lock.mode) return;
+  const mod = e.ctrlKey || e.metaKey;
+  const askBox = $$('.backdrop.top:not(.hidden)').pop();
+  if (e.key === 'Escape') {
+    if (askBox) { const c = askBox.querySelector('[data-v="0"]'); if (c) c.click(); return; }
+    const open = $$('.backdrop:not(.hidden)').pop();
+    if (open) { if (!(open.id === 'sqModal' && sqRequired)) open.classList.add('hidden'); return; }
+    if (!$('#viewer').classList.contains('hidden')) { $('#viewer').classList.add('hidden'); return; }
+    if (ed) $('#edCancel').click();
+    return;
+  }
+  if (askBox) return;
+  const k = e.key.toLowerCase();
+  if (mod && !e.altKey && !e.shiftKey) {
+    if (k === 's' && ed) { e.preventDefault(); $('#edSave').click(); }
+    else if (k === 'k' && ed) { e.preventDefault(); if ($('#termPick').classList.contains('hidden')) $('#edTermBtn').click(); }
+    else if (k === 'f' && tab !== 'settings' && (!ed || isDesk())) { e.preventDefault(); $('#search').focus(); $('#search').select(); }
+    else if (k === 'n') { e.preventDefault(); newItem(); }
+  } else if (e.altKey && !mod && e.code === 'KeyN') { e.preventDefault(); newItem(); }
+});
+
 /* ───────── 시작 ───────── */
 (async function init() {
   if (!settings.pinSetupDone) openLock('setup');
@@ -1395,7 +1499,8 @@ document.addEventListener('visibilitychange', () => {
     renderRecords();
   } catch (e) {
     $('#recEmpty').classList.remove('hidden');
-    $('#recEmpty').textContent = '저장소를 열 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.';
+    $('#recEmpty').innerHTML = '저장소를 열 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.<br>계속 안 되면 앱을 초기화해 보세요.<br><button class="btn danger" id="initReset" style="flex:none;padding:10px 18px;margin-top:12px">앱 전체 초기화</button>';
+    $('#initReset').addEventListener('click', () => fullReset());
   }
   if (settings.pinSetupDone && settings.pinHash && !settings.sqHash) {
     // 이전 버전에서 PIN만 정한 경우: 잠금 해제 후 보안 질문 설정 안내
