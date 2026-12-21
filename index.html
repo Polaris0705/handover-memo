@@ -130,8 +130,10 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px s
 .blk-ctl button:active{background:var(--surface)}
 .blk-form{border:1px solid var(--line);border-radius:12px;padding:6px 12px 6px;background:#FAFBFB}
 .blk-head{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--accent);font-size:14px;padding:2px 0 4px}
-.ff{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:start;padding:4px 0;border-top:1px solid var(--line)}
+.ff{display:grid;grid-template-columns:92px 1fr 28px;gap:6px;align-items:start;padding:4px 0;border-top:1px solid var(--line)}
 .ff span{font-size:13.5px;color:var(--muted);padding-top:7px;word-break:keep-all}
+.ff-rm{width:28px;height:32px;display:grid;place-items:center;color:#AAB2B9;border-radius:8px}
+.ff-rm:active{background:var(--surface);color:var(--danger)}
 .ff .ta{display:block;width:100%;border:0;outline:none;resize:none;font-size:16px;line-height:1.5;padding:5px 0;background:none}
 .ed-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .ed-img{position:relative}
@@ -264,7 +266,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px s
 <div id="tplMenu" class="backdrop hidden">
   <div class="dialog">
     <h3>서식 불러오기</h3>
-    <p class="hint">입력칸이 있는 틀이 기록에 추가돼요. 한 기록에 여러 개 넣을 수 있어요.</p>
+    <p class="hint">입력칸이 있는 틀이 기록에 추가돼요. 한 기록에 여러 개 넣을 수 있고, 안 쓰는 칸은 오른쪽 ✕로 지울 수 있어요.</p>
     <div id="tplChoices"></div>
     <div class="row-btns"><button class="btn" data-close>닫기</button></div>
   </div>
@@ -780,7 +782,7 @@ function renderBlocks() {
       return `<div class="blk blk-text ${n > 1 ? 'multi' : 'solo'}">${n > 1 ? ctl : ''}<textarea class="ta" data-b="${i}" rows="2" placeholder="${n > 1 ? '메모' : '인계 내용을 자유롭게 적어 주세요.\n아래 [서식]으로 입력칸이 있는 틀을 넣을 수 있어요.'}">${esc(b.text)}</textarea></div>`;
     }
     return `<div class="blk blk-form"><div class="blk-head"><span>${esc(b.name)}</span>${ctl}</div>` +
-      b.fields.map((f, j) => `<label class="ff"><span>${esc(f.label)}</span><textarea class="ta" rows="1" data-b="${i}" data-f="${j}">${esc(f.value)}</textarea></label>`).join('') + '</div>';
+      b.fields.map((f, j) => `<div class="ff"><span>${esc(f.label)}</span><textarea class="ta" rows="1" data-b="${i}" data-f="${j}" aria-label="${esc(f.label)}">${esc(f.value)}</textarea><button class="ff-rm" data-rmf="${j}" data-b="${i}" aria-label="${esc(f.label)} 칸 지우기">${I.x16}</button></div>`).join('') + '</div>';
   }).join('');
   $$('#edBlocks .ta').forEach(autosize);
 }
@@ -796,6 +798,15 @@ $('#edBlocks').addEventListener('click', async e => {
   if (mv) {
     const i = +mv.dataset.b, j = i + +mv.dataset.mv;
     [ed.blocks[i], ed.blocks[j]] = [ed.blocks[j], ed.blocks[i]];
+    lastField = null; renderBlocks(); return;
+  }
+  const rf = e.target.closest('[data-rmf]');
+  if (rf) {
+    const bi = +rf.dataset.b, b = ed.blocks[bi], f = b.fields[+rf.dataset.rmf];
+    if (f.value.trim() && !(await ask(`'${f.label}' 칸에 적은 내용도 함께 지울까요?`, '지우기', true))) return;
+    b.fields.splice(+rf.dataset.rmf, 1);
+    if (!b.fields.length) ed.blocks.splice(bi, 1);
+    if (!ed.blocks.length) ed.blocks.push({ type: 'text', text: '' });
     lastField = null; renderBlocks(); return;
   }
   const rm = e.target.closest('[data-rmb]');
@@ -1079,7 +1090,7 @@ function renderSettings() {
   <section class="set"><h3>안내</h3>
     <p class="hint">환자 실명 대신 병상 번호와 이니셜을 쓰는 걸 권해요. PIN은 화면 잠금이며 기록 자체를 암호화하지는 않아요.</p>
     ${installPrompt ? '<button class="set-btn" data-s="install">홈 화면에 앱 설치</button>' : ''}
-    <p class="ver">인계 메모 v1.1</p>
+    <p class="ver">인계 메모 v1.2</p>
   </section>`;
   $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
   if (navigator.storage && navigator.storage.estimate) {
