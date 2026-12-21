@@ -39,6 +39,17 @@
 .th .nm{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:600;font-size:14px}
 .th .nm span{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
 .th.auto .pv{background:linear-gradient(90deg,#F3F5F6 50%,#1E2328 50%)}
+.upd{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);z-index:95;width:min(520px,calc(100% - 20px));
+  display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;background:var(--card);color:var(--text);
+  border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.18);animation:updIn .25s ease-out}
+.upd .ico{width:34px;height:34px;border-radius:10px;background:var(--accent-weak);color:var(--accent);display:grid;place-items:center;flex:none}
+.upd .ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.upd .msg{flex:1;min-width:0;line-height:1.35}
+.upd .msg b{display:block;font-size:14.5px}
+.upd .msg span{font-size:12.5px;color:var(--muted)}
+.upd .go{flex:none;padding:9px 14px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:14px}
+.upd .later{flex:none;padding:9px 4px;white-space:nowrap;color:var(--muted);font-size:13.5px}
+@keyframes updIn{from{opacity:0;transform:translate(-50%,-12px)}}
 .inst-steps{margin:2px 0 6px;padding-left:20px;color:var(--text);font-size:14.5px;line-height:1.8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%}
@@ -1151,6 +1162,50 @@ function applyTheme(t) {
 syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
+/* ───────── 새 버전 알림 ───────── */
+const APP_VER = 'v1.5';   // sw.js의 VER와 같이 올리기
+const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
+const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+let swReg = null;
+function askSwVer() {
+  const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+  if (!sw) return Promise.resolve(null);
+  return new Promise(res => {
+    const ch = new MessageChannel(); const t = setTimeout(() => res(null), 3000);
+    ch.port1.onmessage = e => { clearTimeout(t); res(e.data); };
+    try { sw.postMessage('ver', [ch.port2]); } catch (e) { clearTimeout(t); res(null); }
+  });
+}
+async function checkNewVer(manual) {
+  // 서버에 새 버전이 있는지 확인하고, 지금 화면보다 새 버전일 때만 알림
+  if (swReg) {
+    try { await swReg.update(); } catch (e) {}
+    // 새 버전을 받는 중이면 자리 잡을 때까지 잠깐 기다림
+    const nw = swReg.installing || swReg.waiting;
+    if (nw) await new Promise(r => { const t = setTimeout(r, 10000); const f = () => { if (nw.state === 'activated' || nw.state === 'redundant') { clearTimeout(t); setTimeout(r, 300); } }; nw.addEventListener('statechange', f); f(); });
+  }
+  const v = await askSwVer();
+  if (v && isNewer(v, APP_VER)) { showUpdate(v, manual); return true; }
+  if (manual) toast(swReg ? `최신 버전이에요 (${APP_VER})` : '인터넷에 연결되면 확인할 수 있어요');
+  return false;
+}
+function showUpdate(v, force) {
+  if ($('#upd')) return;
+  try { if (!force && sessionStorage.getItem('hm_upd_later') === v) return; } catch (e) {}
+  const el = document.createElement('div');
+  el.id = 'upd'; el.className = 'upd'; el.setAttribute('role', 'alert');
+  el.innerHTML = `<span class="ico"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></span>
+    <div class="msg"><b>새 버전이 있어요 (${esc(v)})</b><span>누르면 바로 새 화면으로 바뀌어요</span></div>
+    <button class="go" id="updGo">업데이트</button><button class="later" id="updLater">나중에</button>`;
+  document.body.appendChild(el);
+  $('#updGo').onclick = async () => {
+    // 작성 중인 기록이 있으면 먼저 확인
+    if (!$('#editor').classList.contains('hidden') && !(await ask('작성 중인 내용은 저장되지 않아요.\n지금 업데이트할까요?', '업데이트'))) return;
+    location.reload();
+  };
+  $('#updLater').onclick = () => { try { sessionStorage.setItem('hm_upd_later', v); } catch (e) {} el.remove(); };
+}
+
 /* ───────── 앱 설치 ───────── */
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (tab === 'settings') renderSettings(); });
@@ -1226,7 +1281,8 @@ function renderSettings() {
   </section>
   <section class="set"><h3>안내</h3>
     <p class="hint">환자 실명 대신 병상 번호와 이니셜을 쓰는 걸 권해요. PIN은 화면 잠금이며 기록 자체를 암호화하지는 않아요.</p>
-    <p class="ver">인계 메모 v1.4</p>
+    <button class="set-btn" data-s="updCheck">업데이트 확인<small>지금 ${APP_VER}</small></button>
+    <p class="ver">인계 메모 ${APP_VER}</p>
   </section>`;
   $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
   if (navigator.storage && navigator.storage.estimate) {
@@ -1268,6 +1324,7 @@ $('#view-settings').addEventListener('click', async e => {
       }
       break;
     case 'reset': fullReset(); break;
+    case 'updCheck': checkNewVer(true); break;
     case 'install':
       if (installPrompt) {
         const p = installPrompt; installPrompt = null; p.prompt();
@@ -1574,7 +1631,15 @@ document.addEventListener('keydown', e => {
     // 이전 버전에서 PIN만 정한 경우: 잠금 해제 후 보안 질문 설정 안내
     const waitUnlock = setInterval(() => { if (!lock.mode) { clearInterval(waitUnlock); openSQ(true); } }, 400);
   }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    // 새 서비스 워커가 자리 잡으면 버전을 물어 알림 여부 결정, 앱으로 돌아올 때와 30분마다 확인
+    navigator.serviceWorker.addEventListener('controllerchange', () => checkNewVer(false));
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      swReg = reg; checkNewVer(false);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkNewVer(false); });
+      setInterval(() => checkNewVer(false), 30 * 60 * 1000);
+    }).catch(() => {});
+  }
 })();
 </script>
 </body>
