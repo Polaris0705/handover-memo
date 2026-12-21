@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="인계 메모">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>인계 메모</title>
+<style>
+:root{
+  --accent:#0E7C86; --accent-weak:#E4F2F3; --bg:#fff; --surface:#F3F5F6; --line:#E3E7EA;
+  --text:#1B1F23; --muted:#6B7480; --danger:#D14343; --radius:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  background:var(--bg);color:var(--text);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+body.noscroll{overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+svg{display:block;flex:none}
+.hidden{display:none!important}
+.wrap{max-width:720px;margin:0 auto}
+
+/* 상단 */
+header.top{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
+.title-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.title-row h1{font-size:20px;margin:0;font-weight:700;display:flex;align-items:center;gap:8px;letter-spacing:-.2px}
+.title-row .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.count{color:var(--muted);font-size:13px}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:10px;padding:8px 12px;color:var(--muted)}
+.search input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:16px;color:var(--text)}
+
+main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
+
+/* 기록 카드 */
+.date-head{font-size:13px;font-weight:700;color:var(--accent);margin:18px 2px 6px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px 6px;margin:0 0 10px}
+.card-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px;margin-bottom:4px}
+.card-body.clamp{max-height:24em;overflow:hidden;position:relative}
+.card-body.clamp::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3em;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.card-text{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:15.5px;line-height:1.6;margin:4px 0}
+.more{color:var(--accent);font-size:14px;font-weight:600;padding:4px 0}
+.term{color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.gloss{color:var(--muted);font-size:.88em}
+.fv{border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden}
+.fv-head{background:var(--accent-weak);color:var(--accent);font-weight:700;font-size:13.5px;padding:6px 10px}
+.fv-row{display:grid;grid-template-columns:88px 1fr;gap:10px;padding:6px 10px;border-top:1px solid var(--line);font-size:15px;line-height:1.55}
+.fv-row b{font-weight:500;color:var(--muted);font-size:13.5px;padding-top:1px}
+.fv-row div{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.fv-empty{padding:6px 10px;color:var(--muted);font-size:13.5px;border-top:1px solid var(--line)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:var(--surface)}
+.card-actions{display:flex;gap:4px;margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+.act{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 4px;border-radius:8px;color:var(--muted);font-size:14px}
+.act:active{background:var(--surface)}
+.act.danger{color:var(--danger)}
+.empty{text-align:center;color:var(--muted);margin:64px 0;line-height:1.7}
+.more-sentinel{height:1px}
+
+/* 단어장 */
+.chips{display:flex;gap:6px;margin:12px 0 4px}
+.chip{padding:6px 12px;border-radius:99px;background:var(--surface);font-size:13.5px;color:var(--muted)}
+.chip.on{background:var(--accent);color:#fff;font-weight:600}
+.term-list{display:flex;flex-direction:column}
+.term-item{display:grid;grid-template-columns:minmax(72px,auto) 1fr auto;column-gap:14px;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line);align-items:center}
+.term-item b{font-size:16px;color:var(--accent);grid-row:span 2}
+.term-item span{font-size:14px;color:var(--muted)}
+.term-item em{font-style:normal;font-size:15px;grid-column:2}
+.term-item small{grid-column:3;grid-row:1/span 2;font-size:12px;color:var(--muted);background:var(--surface);border-radius:99px;padding:2px 8px}
+
+/* 설정 */
+.set{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:12px 0}
+.set h3{margin:0 0 8px;font-size:15px;color:var(--accent)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.set-row small{display:block;color:var(--muted);font-size:13px}
+.badge{font-size:12px;padding:3px 10px;border-radius:99px;background:var(--surface);color:var(--muted);white-space:nowrap}
+.badge.on{background:var(--accent-weak);color:var(--accent);font-weight:700}
+.set-btn{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 2px;border-top:1px solid var(--line);font-size:15px}
+.set-btn small{color:var(--muted);font-size:13px}
+.set-btn.danger{color:var(--danger)}
+.set-btn.add{color:var(--accent);font-weight:600}
+.seg{display:flex;background:var(--surface);border-radius:10px;padding:3px;margin:6px 0 4px}
+.seg button{flex:1;padding:8px 4px;border-radius:8px;font-size:14px;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--accent);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.hint{color:var(--muted);font-size:13.5px;margin:0 0 8px;line-height:1.6}
+.fld{display:block;font-size:13px;color:var(--muted);margin:10px 0}
+.fld input,.fld textarea,.fld select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;color:var(--text);background:#fff;outline:none;resize:vertical}
+.fld input:focus,.fld textarea:focus,.fld select:focus{border-color:var(--accent)}
+.ver{color:var(--muted);font-size:12px;margin:10px 0 0}
+
+/* 버튼 */
+.row-btns{display:flex;gap:8px;margin-top:14px}
+.btn{flex:1;padding:12px;border-radius:12px;background:var(--surface);font-weight:600;font-size:15px}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.danger{background:var(--danger);color:#fff}
+.btn:disabled{opacity:.4}
+.link-btn{color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px;margin-top:12px}
+
+/* 하단 탭 + 추가 버튼 */
+.fab{position:fixed;right:max(18px,calc(50% - 342px));bottom:calc(78px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;
+  background:var(--accent);color:#fff;box-shadow:0 6px 18px rgba(14,124,134,.35);display:grid;place-items:center;z-index:20}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;
+  padding-bottom:env(safe-area-inset-bottom);z-index:20}
+.tab{flex:1;max-width:240px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;font-size:12px;color:var(--muted)}
+.tab.on{color:var(--accent);font-weight:700}
+
+/* 작성 화면 */
+.sheet{position:fixed;inset:0;background:#fff;z-index:50;display:flex;flex-direction:column}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 6px) 6px 6px;border-bottom:1px solid var(--line)}
+.sheet-head h2{font-size:17px;margin:0}
+.btn-text{padding:10px 14px;font-size:16px;color:var(--muted)}
+.btn-text.primary{color:var(--accent);font-weight:700}
+.sheet-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+.sheet-body .wrap{padding:10px 16px 28px}
+.ed-when{color:var(--muted);font-size:13px;margin-bottom:6px}
+.blk{margin:10px 0}
+.blk-text .ta{display:block;width:100%;border:0;outline:none;resize:none;font-size:16px;line-height:1.65;background:none;padding:0;min-height:3.3em}
+.blk-text.solo .ta{min-height:40vh}
+.blk-text.multi{border:1px dashed #CFD6DA;border-radius:12px;padding:6px 12px 10px}
+.blk-ctl{display:flex;gap:2px;justify-content:flex-end}
+.blk-ctl button{width:32px;height:30px;display:grid;place-items:center;color:var(--muted);border-radius:8px}
+.blk-ctl button:active{background:var(--surface)}
+.blk-form{border:1px solid var(--line);border-radius:12px;padding:6px 12px 6px;background:#FAFBFB}
+.blk-head{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--accent);font-size:14px;padding:2px 0 4px}
+.ff{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:start;padding:4px 0;border-top:1px solid var(--line)}
+.ff span{font-size:13.5px;color:var(--muted);padding-top:7px;word-break:keep-all}
+.ff .ta{display:block;width:100%;border:0;outline:none;resize:none;font-size:16px;line-height:1.5;padding:5px 0;background:none}
+.ed-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ed-img{position:relative}
+.ed-img img{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.ed-img button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#333;color:#fff;display:grid;place-items:center}
+.sheet-tools{display:flex;gap:6px;justify-content:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+.tool{display:flex;align-items:center;gap:5px;padding:9px 11px;border-radius:10px;background:var(--surface);font-size:14px;font-weight:600}
+
+/* 팝업 */
+.backdrop{position:fixed;inset:0;background:rgba(15,20,25,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.backdrop.top{z-index:90}
+.dialog{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.dialog h3{margin:0 0 4px;font-size:18px}
+.ask-msg{white-space:pre-line;margin:4px 0 0;font-size:15.5px;line-height:1.6}
+@media (min-width:600px){.backdrop{align-items:center}.dialog{border-radius:18px;padding-bottom:18px}}
+.choice{display:block;width:100%;text-align:left;padding:13px 4px;border-bottom:1px solid var(--line);font-size:16px}
+.choice small{display:block;color:var(--muted);font-size:13px}
+.tv-item{padding:10px 0;border-bottom:1px solid var(--line)}
+.tv-item:last-of-type{border-bottom:0}
+.tv-term{font-size:20px;font-weight:700;color:var(--accent)}
+.tv-full{color:var(--muted);font-size:14px}
+.tv-ko{font-size:16px;margin-top:2px}
+.tv-edit{color:var(--accent);font-size:14px;font-weight:600;margin-top:6px}
+.pick-list{max-height:46vh;overflow:auto;margin-top:6px;border-top:1px solid var(--line)}
+.pick{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;padding:11px 4px;border-bottom:1px solid var(--line)}
+.pick b{color:var(--accent);font-size:16px;min-width:64px}
+.pick span{flex:1;font-size:14px;color:var(--muted)}
+.pick small{font-size:12px;color:var(--muted)}
+.f-row{display:flex;gap:4px;align-items:center;margin:6px 0}
+.f-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px;outline:none}
+.f-row input:focus{border-color:var(--accent)}
+.f-row button{width:34px;height:38px;display:grid;place-items:center;color:var(--muted);border-radius:8px}
+.err{color:var(--danger);font-size:13.5px;min-height:20px;margin:4px 0 0}
+
+/* 사진 보기 */
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:70;display:flex;align-items:center;justify-content:center}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.vw-btn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;display:grid;place-items:center}
+.vw-close{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;display:grid;place-items:center}
+.vw-count{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 16px);left:0;right:0;text-align:center;color:#fff;font-size:14px}
+
+/* 잠금 화면 */
+.lock{position:fixed;inset:0;background:#fff;z-index:80;display:flex;align-items:center;justify-content:center;padding:24px;
+  padding-top:calc(env(safe-area-inset-top) + 24px)}
+.lock-inner{text-align:center;width:100%;max-width:320px}
+.lock-ico{width:52px;height:52px;border-radius:16px;background:var(--accent-weak);color:var(--accent);display:grid;place-items:center;margin:0 auto 14px}
+.lock h2{margin:0;font-size:20px}
+.lock-sub{color:var(--muted);font-size:14px;margin:6px 0 0;min-height:21px}
+.dots{display:flex;gap:14px;justify-content:center;margin:22px 0 6px;min-height:16px}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent)}
+.dots i.on{background:var(--accent)}
+.lock-msg{color:var(--danger);font-size:13.5px;min-height:20px;margin:4px 0}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;justify-content:center;margin-top:10px}
+.pad button{height:72px;border-radius:50%;background:var(--surface);font-size:26px;font-weight:500;display:grid;place-items:center}
+.pad button:active{background:var(--accent-weak)}
+.pad .blank{visibility:hidden}
+.lock-ok{margin-top:18px;width:100%}
+.lock-link{margin:14px 6px 0;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(27,31,35,.9);color:#fff;
+  padding:10px 16px;border-radius:99px;font-size:14px;z-index:100;max-width:90vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="wrap">
+      <div class="title-row">
+        <h1><span class="dot"></span><span id="title">인계 메모</span></h1>
+        <span id="count" class="count"></span>
+      </div>
+      <label class="search" id="searchWrap"><span data-i="search"></span><input id="search" type="search" placeholder="기록 검색" autocomplete="off" enterkeyhint="search"></label>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="view-records">
+      <div id="recList"></div>
+      <div id="recMore" class="more-sentinel"></div>
+      <p id="recEmpty" class="empty hidden"></p>
+    </section>
+    <section id="view-terms" class="hidden">
+      <div class="chips" id="termSort">
+        <button class="chip" data-sort="freq">자주 쓰는 순</button>
+        <button class="chip" data-sort="abc">가나다·ABC 순</button>
+      </div>
+      <div id="termList" class="term-list"></div>
+      <p id="termEmpty" class="empty hidden">찾는 단어가 없어요.<br>아래 + 버튼으로 추가할 수 있어요.</p>
+    </section>
+    <section id="view-settings" class="hidden"></section>
+  </main>
+</div>
+
+<button id="fab" class="fab" aria-label="새로 만들기"><span data-i="plus"></span></button>
+
+<nav class="tabs">
+  <button class="tab on" data-tab="records"><span data-i="list"></span>기록</button>
+  <button class="tab" data-tab="terms"><span data-i="book"></span>단어장</button>
+  <button class="tab" data-tab="settings"><span data-i="gear"></span>설정</button>
+</nav>
+
+<!-- 기록 작성/편집 -->
+<div id="editor" class="sheet hidden">
+  <div class="sheet-head">
+    <button class="btn-text" id="edCancel">취소</button>
+    <h2 id="edTitle">새 기록</h2>
+    <button class="btn-text primary" id="edSave">저장</button>
+  </div>
+  <div class="sheet-body" id="edBody">
+    <div class="wrap">
+      <div class="ed-when" id="edWhen"></div>
+      <div id="edBlocks"></div>
+      <div class="ed-imgs" id="edImgs"></div>
+    </div>
+  </div>
+  <div class="sheet-tools">
+    <button class="tool" id="edTplBtn"><span data-i="tpl"></span>서식</button>
+    <button class="tool" id="edTermBtn"><span data-i="book18"></span>단어</button>
+    <button class="tool" id="edMemoBtn"><span data-i="note"></span>메모</button>
+    <button class="tool" id="edPhotoBtn"><span data-i="img"></span>사진</button>
+    <input type="file" id="edFile" accept="image/*" multiple hidden>
+  </div>
+</div>
+
+<!-- 서식 선택 -->
+<div id="tplMenu" class="backdrop hidden">
+  <div class="dialog">
+    <h3>서식 불러오기</h3>
+    <p class="hint">입력칸이 있는 틀이 기록에 추가돼요. 한 기록에 여러 개 넣을 수 있어요.</p>
+    <div id="tplChoices"></div>
+    <div class="row-btns"><button class="btn" data-close>닫기</button></div>
+  </div>
+</div>
+
+<!-- 단어 불러오기 -->
+<div id="termPick" class="backdrop hidden">
+  <div class="dialog">
+    <h3>단어 불러오기</h3>
+    <label class="search" style="margin-top:10px"><span data-i="search"></span><input id="pickSearch" type="search" placeholder="약어·뜻 검색" autocomplete="off"></label>
+    <div class="chips" id="pickSort">
+      <button class="chip" data-sort="freq">자주 쓰는 순</button>
+      <button class="chip" data-sort="abc">가나다·ABC 순</button>
+    </div>
+    <div class="pick-list" id="pickList"></div>
+    <div class="row-btns"><button class="btn" data-close>닫기</button></div>
+  </div>
+</div>
+
+<!-- 단어 뜻 보기 -->
+<div id="termView" class="backdrop hidden">
+  <div class="dialog">
+    <div id="tvBody"></div>
+    <div class="row-btns"><button class="btn" data-close>닫기</button></div>
+  </div>
+</div>
+
+<!-- 단어 추가/편집 -->
+<div id="termEdit" class="backdrop hidden">
+  <div class="dialog">
+    <h3 id="teTitle">단어 추가</h3>
+    <label class="fld">약어 / 용어<input id="teTerm" autocomplete="off" autocapitalize="off" placeholder="예: NPO"></label>
+    <label class="fld">영문 풀이<input id="teFull" autocomplete="off" placeholder="예: Nothing by mouth"></label>
+    <label class="fld">한글 뜻<input id="teKo" autocomplete="off" placeholder="예: 금식"></label>
+    <div class="row-btns">
+      <button class="btn hidden" id="teDel" style="color:var(--danger)">삭제</button>
+      <button class="btn" data-close>취소</button>
+      <button class="btn primary" id="teSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 서식 편집 -->
+<div id="tplEdit" class="backdrop hidden">
+  <div class="dialog">
+    <h3 id="tpeTitle">서식 편집</h3>
+    <label class="fld">서식 이름<input id="tpeName" autocomplete="off" placeholder="예: 수술 환자"></label>
+    <div class="fld" style="margin-bottom:0">항목</div>
+    <div id="tpeFields"></div>
+    <button class="set-btn add" id="tpeAdd" style="border-top:0">+ 항목 추가</button>
+    <div class="row-btns">
+      <button class="btn hidden" id="tpeDel" style="color:var(--danger)">삭제</button>
+      <button class="btn" data-close>취소</button>
+      <button class="btn primary" id="tpeSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 보안 질문 설정 -->
+<div id="sqModal" class="backdrop hidden" data-noclose>
+  <div class="dialog">
+    <h3>PIN 찾기용 보안 질문</h3>
+    <p class="hint">PIN을 잊었을 때 이 질문에 답하면 새 PIN을 정할 수 있어요. 남이 짐작하기 어려운 답으로 정해 주세요.</p>
+    <label class="fld">질문<select id="sqSel"></select></label>
+    <label class="fld hidden" id="sqCustomWrap">질문 직접 입력<input id="sqCustom" autocomplete="off" placeholder="예: 내 사물함 번호는?"></label>
+    <label class="fld">답<input id="sqAns" autocomplete="off" autocapitalize="off"></label>
+    <p class="hint">띄어쓰기와 영문 대소문자는 구분하지 않아요.</p>
+    <p class="err" id="sqErr"></p>
+    <div class="row-btns"><button class="btn" id="sqCancel">취소</button><button class="btn primary" id="sqSave">저장</button></div>
+  </div>
+</div>
+
+<!-- PIN 찾기 -->
+<div id="rcModal" class="backdrop top hidden" data-noclose>
+  <div class="dialog">
+    <h3>PIN 찾기</h3>
+    <p class="hint">보안 질문에 답하면 새 PIN을 정할 수 있어요.</p>
+    <p id="rcQ" style="font-weight:700;margin:8px 0 0"></p>
+    <label class="fld">답<input id="rcAns" autocomplete="off" autocapitalize="off"></label>
+    <p class="err" id="rcErr"></p>
+    <div class="row-btns"><button class="btn" id="rcCancel">취소</button><button class="btn primary" id="rcOk">확인</button></div>
+    <div style="text-align:center"><button class="link-btn" id="rcGiveUp">답도 기억나지 않아요</button></div>
+  </div>
+</div>
+
+<!-- 사진 보기 -->
+<div id="viewer" class="viewer hidden">
+  <img id="vwImg" alt="첨부 사진">
+  <button class="vw-btn" id="vwPrev" style="left:10px" aria-label="이전 사진"><span data-i="chevL"></span></button>
+  <button class="vw-btn" id="vwNext" style="right:10px" aria-label="다음 사진"><span data-i="chevR"></span></button>
+  <button class="vw-close" id="vwClose" aria-label="닫기"><span data-i="x"></span></button>
+  <div class="vw-count" id="vwCount"></div>
+</div>
+
+<!-- 잠금 화면 -->
+<div id="lock" class="lock hidden">
+  <div class="lock-inner" id="lockInner">
+    <div class="lock-ico"><span data-i="lock"></span></div>
+    <h2 id="lockTitle">PIN 입력</h2>
+    <p class="lock-sub" id="lockSub"></p>
+    <div class="dots" id="dots"></div>
+    <p class="lock-msg" id="lockMsg"></p>
+    <div class="pad" id="pad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button class="blank" tabindex="-1"></button><button data-k="0">0</button><button data-k="back" aria-label="지우기"><span data-i="del"></span></button>
+    </div>
+    <button class="btn primary lock-ok hidden" id="lockOk">다음</button>
+    <div>
+      <button class="lock-link hidden" id="lockForgot">PIN을 잊었어요</button>
+      <button class="lock-link hidden" id="lockCancel">취소</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+/* ───────── 아이콘 ───────── */
+const sv = (p, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const BOOK = '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>';
+const I = {
+  plus: sv('<path d="M12 5v14M5 12h14"/>', 26),
+  search: sv('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 18),
+  list: sv('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 22),
+  book: sv(BOOK, 22), book18: sv(BOOK, 18),
+  gear: sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 22),
+  edit: sv('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', 16),
+  copy: sv('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', 16),
+  trash: sv('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', 16),
+  img: sv('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>', 18),
+  tpl: sv('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>', 18),
+  note: sv('<path d="M12 20h9"/><path d="M4 6h16M4 12h10"/>', 18),
+  x: sv('<path d="M18 6 6 18M6 6l12 12"/>', 18),
+  x16: sv('<path d="M18 6 6 18M6 6l12 12"/>', 16),
+  up: sv('<path d="m18 15-6-6-6 6"/>', 18),
+  down: sv('<path d="m6 9 6 6 6-6"/>', 18),
+  chevL: sv('<path d="m15 18-6-6 6-6"/>', 22),
+  chevR: sv('<path d="m9 18 6-6-6-6"/>', 22),
+  lock: sv('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 26),
+  del: sv('<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="m18 9-6 6M12 9l6 6"/>', 24),
+};
+document.querySelectorAll('[data-i]').forEach(el => { el.outerHTML = I[el.dataset.i]; });
+
+/* ───────── 기본값 ───────── */
+const DEFAULT_TEMPLATES = [
+  { id: 'tpl-card', name: '환자별 카드', fields: ['병상', '이니셜', '나이/성별', '진단', '수술/시술', 'V/S', '투약', '검사', '라인/튜브', '식이', '활동', '주의사항', '다음 근무 할 일'] },
+  { id: 'tpl-sbar', name: 'SBAR', fields: ['병상', '이니셜', 'S (상황)', 'B (배경)', 'A (평가)', 'R (권고)'] },
+];
+const SQ_LIST = ['처음 근무한 병동은?', '어릴 때 살던 동네 이름은?', '처음 키운 반려동물 이름은?', '가장 기억에 남는 선생님 성함은?', '출신 초등학교 이름은?'];
+
+const DEFAULT_TERMS = [
+  ['NPO','Nothing by mouth (nil per os)','금식'],['PRN','As needed (pro re nata)','필요시'],['STAT','Immediately','즉시'],
+  ['qd','Once a day','하루 1회'],['bid','Twice a day','하루 2회'],['tid','Three times a day','하루 3회'],['qid','Four times a day','하루 4회'],
+  ['hs','At bedtime (hora somni)','취침 전'],['ac','Before meals','식전'],['pc','After meals','식후'],
+  ['PO','By mouth (per os)','경구'],['IV','Intravenous','정맥 내'],['IM','Intramuscular','근육 내'],['SC','Subcutaneous','피하'],['SL','Sublingual','설하'],
+  ['V/S','Vital signs','활력징후'],['BP','Blood pressure','혈압'],['HR','Heart rate','심박수'],['PR','Pulse rate','맥박수'],
+  ['RR','Respiratory rate','호흡수'],['BT','Body temperature','체온'],['SpO2','Peripheral oxygen saturation','산소포화도'],
+  ['BST','Blood sugar test','혈당 검사'],['I/O','Intake and output','섭취량·배설량'],['NRS','Numeric rating scale','숫자 통증 척도'],
+  ['GCS','Glasgow Coma Scale','글라스고 혼수 척도'],['LOC','Level of consciousness','의식 수준'],['MMT','Manual muscle test','도수 근력 검사'],
+  ['CBC','Complete blood count','일반 혈액 검사'],['ABGA','Arterial blood gas analysis','동맥혈 가스 분석'],['WBC','White blood cell','백혈구'],
+  ['Hb','Hemoglobin','혈색소'],['Hct','Hematocrit','적혈구 용적률'],['PLT','Platelet','혈소판'],['CRP','C-reactive protein','C-반응성 단백'],
+  ['BUN','Blood urea nitrogen','혈중 요소질소'],['Cr','Creatinine','크레아티닌'],['Na','Sodium','나트륨'],['Cl','Chloride','염소'],
+  ['PT','Prothrombin time / Physical therapy','프로트롬빈 시간 / 물리치료'],['INR','International normalized ratio','국제 표준화 비율'],
+  ['aPTT','Activated partial thromboplastin time','활성화 부분 트롬보플라스틴 시간'],['U/A','Urinalysis','소변 검사'],
+  ['ECG','Electrocardiogram','심전도'],['EKG','Electrocardiogram','심전도'],['CXR','Chest X-ray','흉부 X선'],
+  ['CT','Computed tomography','컴퓨터 단층촬영'],['MRI','Magnetic resonance imaging','자기공명영상'],['Echo','Echocardiography','심장 초음파'],
+  ['Foley','Foley catheter','유치 도뇨관'],['L-tube','Levin tube','비위관 (레빈 튜브)'],['NG tube','Nasogastric tube','비위관'],
+  ['C-line','Central line','중심정맥관'],['PICC','Peripherally inserted central catheter','말초 삽입 중심정맥관'],['A-line','Arterial line','동맥관'],
+  ['JP drain','Jackson-Pratt drain','JP 배액관'],['Hemovac','Hemovac drain','헤모박 배액관'],['PCA','Patient-controlled analgesia','자가 통증 조절기'],
+  ['O2','Oxygen','산소'],['NC','Nasal cannula','비강 캐뉼라'],['ADL','Activities of daily living','일상생활 활동'],['ROM','Range of motion','관절 가동 범위'],
+  ['ABR','Absolute bed rest','절대 안정'],['BR','Bed rest','침상 안정'],['AMB','Ambulation','보행'],['W/C','Wheelchair','휠체어'],
+  ['DNR','Do not resuscitate','심폐소생술 금지'],['CPR','Cardiopulmonary resuscitation','심폐소생술'],['Op','Operation','수술'],
+  ['POD','Postoperative day','수술 후 일수'],['pre-op','Preoperative','수술 전'],['post-op','Postoperative','수술 후'],
+  ['s/p','Status post','~ 시행 후 상태'],['Hx','History','병력'],['Dx','Diagnosis','진단'],['Tx','Treatment','치료'],['Sx','Symptom','증상'],
+  ['R/O','Rule out','감별 필요'],['c/o','Complains of','~을 호소함'],['f/u','Follow-up','추적 관찰'],['w/u','Work-up','정밀 검사'],
+  ['N/V','Nausea and vomiting','오심·구토'],['SOB','Shortness of breath','호흡곤란'],['Abd','Abdomen','복부'],['Lt','Left','왼쪽'],['Rt','Right','오른쪽'],
+  ['DM','Diabetes mellitus','당뇨'],['HTN','Hypertension','고혈압'],['CVA','Cerebrovascular accident','뇌졸중'],['MI','Myocardial infarction','심근경색'],
+  ['CHF','Congestive heart failure','울혈성 심부전'],['COPD','Chronic obstructive pulmonary disease','만성 폐쇄성 폐질환'],
+  ['AKI','Acute kidney injury','급성 신손상'],['CKD','Chronic kidney disease','만성 신장병'],['UTI','Urinary tract infection','요로 감염'],
+  ['Fx','Fracture','골절'],['NS','Normal saline','생리식염수'],['H/S','Half saline','0.45% 식염수'],['D5W','5% dextrose in water','5% 포도당 수액'],
+  ['KCl','Potassium chloride','염화칼륨'],['TPN','Total parenteral nutrition','완전 비경구 영양'],['EBL','Estimated blood loss','추정 출혈량'],
+  ['ICU','Intensive care unit','중환자실'],['ER','Emergency room','응급실'],['OR','Operating room','수술실'],['Adm','Admission','입원'],
+  ['D/C','Discharge / Discontinue','퇴원 / 중단'],['T/F','Transfer','전동·전원'],['ABx','Antibiotics','항생제'],['Pt','Patient','환자'],
+];
+
+/* ───────── 유틸 ───────── */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+const clone = o => JSON.parse(JSON.stringify(o));
+const pad2 = n => String(n).padStart(2, '0');
+const WD = '일월화수목금토';
+const dateKey = t => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+const timeLabel = t => { const d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+const ymd = t => { const d = new Date(t); return `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`; };
+const fullDT = t => `${ymd(t)} (${WD[new Date(t).getDay()]}) ${timeLabel(t)}`;
+function dateLabel(t) {
+  const base = `${ymd(t)} (${WD[new Date(t).getDay()]})`;
+  const today = new Date(); const yest = new Date(); yest.setDate(today.getDate() - 1);
+  if (dateKey(t) === dateKey(today)) return '오늘 · ' + base;
+  if (dateKey(t) === dateKey(yest)) return '어제 · ' + base;
+  return base;
+}
+const fmtBytes = b => b > 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
+const normAns = s => String(s || '').trim().toLowerCase().replace(/\s+/g, '');
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1900); }
+function autosize(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+
+function ask(msg, ok = '확인', danger = false) {
+  return new Promise(res => {
+    const b = document.createElement('div');
+    b.className = 'backdrop top';
+    b.innerHTML = `<div class="dialog"><p class="ask-msg"></p><div class="row-btns"><button class="btn" data-v="0">취소</button><button class="btn ${danger ? 'danger' : 'primary'}" data-v="1">${esc(ok)}</button></div></div>`;
+    b.querySelector('.ask-msg').textContent = msg;
+    b.addEventListener('click', e => {
+      const v = e.target.closest('[data-v]');
+      if (v || e.target === b) { b.remove(); res(!!v && v.dataset.v === '1'); }
+    });
+    document.body.appendChild(b);
+  });
+}
+function openModal(id) { $(id).classList.remove('hidden'); }
+function closeModal(id) { $(id).classList.add('hidden'); }
+$$('.backdrop').forEach(b => b.addEventListener('click', e => {
+  if ((e.target === b && !('noclose' in b.dataset)) || e.target.closest('[data-close]')) b.classList.add('hidden');
+}));
+
+/* ───────── 저장소 (IndexedDB) ───────── */
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('handover-memo', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('records')) d.createObjectStore('records', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('terms')) d.createObjectStore('terms', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function tx(store, mode, fn) {
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, mode);
+    const req = fn(t.objectStore(store));
+    let out;
+    if (req) req.onsuccess = () => { out = req.result; };
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error);
+  });
+}
+const dbAll = s => tx(s, 'readonly', st => st.getAll());
+const dbPut = (s, v) => tx(s, 'readwrite', st => { st.put(v); });
+const dbPutMany = (s, arr) => tx(s, 'readwrite', st => { arr.forEach(v => st.put(v)); });
+const dbDel = (s, id) => tx(s, 'readwrite', st => { st.delete(id); });
+const dbClear = s => tx(s, 'readwrite', st => { st.clear(); });
+function requestPersist() { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} }
+
+/* ───────── 설정 (localStorage) ───────── */
+let settings = {
+  pinHash: null, pinSalt: null, pinLen: 0, pinSetupDone: false,
+  sqQ: null, sqHash: null, sqSalt: null,
+  templates: clone(DEFAULT_TEMPLATES), termSort: 'freq', termView: 'tap',
+};
+try {
+  const s = JSON.parse(localStorage.getItem('hm_settings') || '{}');
+  if (!Array.isArray(s.templates)) delete s.templates;   // v1 텍스트 서식은 새 틀로 교체
+  settings = { ...settings, ...s };
+} catch (e) {}
+function saveSettings() { localStorage.setItem('hm_settings', JSON.stringify(settings)); }
+
+/* ───────── 상태 ───────── */
+const state = { records: [], terms: [], q: '', tq: '', pq: '' };
+let tab = 'records';
+let recDirty = false;
+
+/* 기록 형식: { id, createdAt, updatedAt, blocks:[{type:'text',text} | {type:'form',name,fields:[{label,value}]}], images:[{id,blob,w,h}] } */
+function normRecord(r) {
+  if (!Array.isArray(r.blocks)) { r.blocks = [{ type: 'text', text: r.text || '' }]; delete r.text; }
+  r.images = r.images || [];
+  return r;
+}
+const recordStrings = r => r.blocks.flatMap(b => b.type === 'text' ? [b.text] : b.fields.flatMap(f => [f.value]));
+
+/* ───────── 용어 강조 · 사용 횟수 ───────── */
+let termRe = null;
+let termCounts = new Map();
+function buildTermRegex() {
+  const list = [...new Set(state.terms.map(t => (t.term || '').trim()).filter(t => t.length >= 2))];
+  if (!list.length) { termRe = null; return; }
+  list.sort((a, b) => b.length - a.length);
+  const pat = list.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  termRe = new RegExp('(^|[^A-Za-z0-9])(' + pat + ')(?![A-Za-z0-9])', 'gi');
+}
+function computeCounts() {
+  termCounts = new Map();
+  if (!termRe) return;
+  for (const r of state.records) for (const s of recordStrings(r)) {
+    if (!s) continue;
+    termRe.lastIndex = 0; let m;
+    while ((m = termRe.exec(s))) { const k = m[2].toLowerCase(); termCounts.set(k, (termCounts.get(k) || 0) + 1); }
+  }
+}
+const termCount = t => termCounts.get(t.term.toLowerCase()) || 0;
+function sortTermList(list, by) {
+  const alpha = (a, b) => a.term.localeCompare(b.term, 'ko', { sensitivity: 'base' });
+  return [...list].sort(by === 'freq' ? (a, b) => (termCount(b) - termCount(a)) || alpha(a, b) : alpha);
+}
+function glossFor(key) {
+  const t = state.terms.find(x => x.term.toLowerCase() === key);
+  return t ? (t.ko || t.full || '') : '';
+}
+function renderText(text) {
+  if (!termRe || settings.termView === 'off') return esc(text);
+  let out = '', last = 0, m;
+  termRe.lastIndex = 0;
+  while ((m = termRe.exec(text))) {
+    const start = m.index + m[1].length, w = m[2], key = w.toLowerCase();
+    out += esc(text.slice(last, start)) + `<span class="term" role="button" data-term="${esc(key)}">${esc(w)}</span>`;
+    if (settings.termView === 'inline') { const g = glossFor(key); if (g) out += `<span class="gloss">(${esc(g)})</span>`; }
+    last = start + w.length;
+    termRe.lastIndex = last;
+  }
+  return out + esc(text.slice(last));
+}
+function termsChanged() { buildTermRegex(); computeCounts(); renderTerms(); recDirty = true; }
+
+/* ───────── 사진 ───────── */
+const urlCache = new Map();
+function imgURL(im) {
+  let u = urlCache.get(im.id);
+  if (!u) { u = URL.createObjectURL(im.blob); urlCache.set(im.id, u); }
+  return u;
+}
+function releaseImgs(r) {
+  (r.images || []).forEach(im => { const u = urlCache.get(im.id); if (u) { URL.revokeObjectURL(u); urlCache.delete(im.id); } });
+}
+async function compressImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const max = 1600;
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+    if (!blob) throw new Error('toBlob');
+    return { id: uid(), blob, w, h };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ───────── 탭 ───────── */
+function setTab(t) {
+  tab = t;
+  ['records', 'terms', 'settings'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== t));
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('#fab').classList.toggle('hidden', t === 'settings');
+  $('#searchWrap').classList.toggle('hidden', t === 'settings');
+  $('#title').textContent = { records: '인계 메모', terms: '의학용어 단어장', settings: '설정' }[t];
+  const s = $('#search');
+  s.value = t === 'records' ? state.q : state.tq;
+  s.placeholder = t === 'records' ? '기록 검색' : '약어·뜻 검색';
+  if (t === 'records' && recDirty) { recDirty = false; renderRecords(); }
+  if (t === 'terms') renderTerms();
+  if (t === 'settings') renderSettings();
+  updateCount();
+  window.scrollTo(0, 0);
+}
+function updateCount() {
+  $('#count').textContent = tab === 'records' ? `기록 ${state.records.length}개` : tab === 'terms' ? `단어 ${state.terms.length}개` : '';
+}
+$$('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+let searchTimer;
+$('#search').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    if (tab === 'records') { state.q = e.target.value; renderRecords(); }
+    else { state.tq = e.target.value; renderTerms(); }
+  }, 150);
+});
+$('#fab').addEventListener('click', () => { if (tab === 'records') openEditor(null, 'new'); else if (tab === 'terms') openTermEdit(null); });
+
+/* ───────── 기록 목록 ───────── */
+const PAGE = 30;
+let recFiltered = [], recShown = 0, lastKey = '';
+function renderRecords() {
+  $('#recList').innerHTML = '';
+  const q = state.q.trim().toLowerCase();
+  recFiltered = q ? state.records.filter(r => recordStrings(r).some(s => (s || '').toLowerCase().includes(q)) || r.blocks.some(b => b.type === 'form' && b.name.toLowerCase().includes(q))) : state.records;
+  recShown = 0; lastKey = '';
+  const empty = $('#recEmpty');
+  empty.classList.toggle('hidden', recFiltered.length > 0);
+  empty.innerHTML = q ? '검색 결과가 없어요.' : '아직 기록이 없어요.<br>아래 + 버튼으로 첫 인계 메모를 남겨 보세요.';
+  appendRecords();
+  updateCount();
+}
+function appendRecords() {
+  const frag = document.createDocumentFragment();
+  const end = Math.min(recFiltered.length, recShown + PAGE);
+  for (let i = recShown; i < end; i++) {
+    const r = recFiltered[i], k = dateKey(r.createdAt);
+    if (k !== lastKey) {
+      const h = document.createElement('div'); h.className = 'date-head'; h.textContent = dateLabel(r.createdAt);
+      frag.appendChild(h); lastKey = k;
+    }
+    frag.appendChild(cardEl(r));
+  }
+  recShown = end;
+  $('#recList').appendChild(frag);
+}
+function rerenderKeep() {
+  const keep = recShown, y = window.scrollY;
+  renderRecords();
+  while (recShown < keep && recShown < recFiltered.length) appendRecords();
+  window.scrollTo(0, y);
+}
+new IntersectionObserver(es => {
+  if (es[0].isIntersecting && recShown < recFiltered.length) appendRecords();
+}, { rootMargin: '600px' }).observe($('#recMore'));
+
+function blockHTML(b) {
+  if (b.type === 'text') return b.text ? `<div class="card-text">${renderText(b.text)}</div>` : '';
+  const rows = b.fields.filter(f => (f.value || '').trim());
+  return `<div class="fv"><div class="fv-head">${esc(b.name)}</div>` +
+    (rows.length ? rows.map(f => `<div class="fv-row"><b>${esc(f.label)}</b><div>${renderText(f.value)}</div></div>`).join('') : '<div class="fv-empty">비어 있는 서식</div>') +
+    '</div>';
+}
+function recordWeight(r) {
+  let lines = 0;
+  for (const b of r.blocks) {
+    if (b.type === 'text') lines += (b.text || '').split('\n').length + Math.floor((b.text || '').length / 40);
+    else lines += 1.5 + b.fields.filter(f => (f.value || '').trim()).reduce((n, f) => n + f.value.split('\n').length + Math.floor(f.value.length / 30), 0);
+  }
+  return lines;
+}
+function cardEl(r) {
+  const el = document.createElement('article');
+  el.className = 'card'; el.dataset.id = r.id;
+  const long = recordWeight(r) > 16;
+  const edited = r.updatedAt && r.updatedAt - r.createdAt > 60000;
+  el.innerHTML =
+    `<div class="card-meta"><span>${timeLabel(r.createdAt)}</span>${edited ? `<span>수정 ${ymd(r.updatedAt).slice(5)} ${timeLabel(r.updatedAt)}</span>` : ''}</div>` +
+    `<div class="card-body${long ? ' clamp' : ''}">${r.blocks.map(blockHTML).join('')}</div>` +
+    (long ? '<button class="more" data-act="expand">펼치기</button>' : '') +
+    (r.images.length ? `<div class="thumbs">${r.images.map((im, i) => `<img src="${imgURL(im)}" data-act="view" data-idx="${i}" alt="첨부 사진 ${i + 1}" loading="lazy">`).join('')}</div>` : '') +
+    `<div class="card-actions"><button class="act" data-act="edit">${I.edit}편집</button><button class="act" data-act="dup">${I.copy}복제</button><button class="act danger" data-act="del">${I.trash}삭제</button></div>`;
+  return el;
+}
+
+$('#recList').addEventListener('click', async e => {
+  const termEl = e.target.closest('.term');
+  if (termEl) { showTerm(termEl.dataset.term); return; }
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const card = t.closest('.card');
+  const r = state.records.find(x => x.id === card.dataset.id); if (!r) return;
+  switch (t.dataset.act) {
+    case 'expand': { const c = card.querySelector('.card-body').classList.toggle('clamp'); t.textContent = c ? '펼치기' : '접기'; break; }
+    case 'view': openViewer(r.images, +t.dataset.idx); break;
+    case 'edit': openEditor(r, 'edit'); break;
+    case 'dup': openEditor(r, 'dup'); break;
+    case 'del':
+      if (await ask('이 기록을 삭제할까요?\n삭제하면 되돌릴 수 없어요.', '삭제', true)) {
+        await dbDel('records', r.id);
+        releaseImgs(r);
+        state.records = state.records.filter(x => x.id !== r.id);
+        computeCounts(); rerenderKeep();
+        toast('삭제했어요');
+      }
+      break;
+  }
+});
+
+/* ───────── 작성 화면 ───────── */
+let ed = null;
+let lastField = null;
+let suppressLockUntil = 0;
+const edSnapshot = () => JSON.stringify(ed.blocks) + '|' + ed.images.map(i => i.id).join(',');
+
+function openEditor(r, mode) {
+  const now = Date.now();
+  ed = {
+    mode,
+    id: mode === 'edit' ? r.id : uid(),
+    createdAt: mode === 'edit' ? r.createdAt : now,
+    blocks: r ? clone(r.blocks) : [{ type: 'text', text: '' }],
+    images: (r ? r.images : []).map(im => mode === 'dup' ? { ...im, id: uid() } : im),
+  };
+  if (!ed.blocks.length) ed.blocks.push({ type: 'text', text: '' });
+  $('#edTitle').textContent = mode === 'edit' ? '기록 편집' : mode === 'dup' ? '복제한 기록' : '새 기록';
+  $('#edWhen').textContent = mode === 'edit' ? fullDT(r.createdAt) + ' 작성' : mode === 'dup' ? `${fullDT(r.createdAt)} 기록을 복제했어요. 저장하면 새 기록으로 남아요.` : fullDT(now);
+  ed.orig = edSnapshot();
+  lastField = null;
+  $('#editor').classList.remove('hidden');
+  document.body.classList.add('noscroll');
+  renderBlocks(); renderEdImages();
+  $('#edBody').scrollTop = 0;
+  if (mode === 'new') setTimeout(() => { const ta = $('#edBlocks .ta'); if (ta) ta.focus(); }, 60);
+}
+function closeEditor() { $('#editor').classList.add('hidden'); document.body.classList.remove('noscroll'); ed = null; lastField = null; }
+
+function renderBlocks() {
+  const n = ed.blocks.length;
+  $('#edBlocks').innerHTML = ed.blocks.map((b, i) => {
+    const ctl = `<div class="blk-ctl">${i > 0 ? `<button data-mv="-1" data-b="${i}" aria-label="위로">${I.up}</button>` : ''}${i < n - 1 ? `<button data-mv="1" data-b="${i}" aria-label="아래로">${I.down}</button>` : ''}${n > 1 ? `<button data-rmb="${i}" aria-label="삭제">${I.x}</button>` : ''}</div>`;
+    if (b.type === 'text') {
+      return `<div class="blk blk-text ${n > 1 ? 'multi' : 'solo'}">${n > 1 ? ctl : ''}<textarea class="ta" data-b="${i}" rows="2" placeholder="${n > 1 ? '메모' : '인계 내용을 자유롭게 적어 주세요.\n아래 [서식]으로 입력칸이 있는 틀을 넣을 수 있어요.'}">${esc(b.text)}</textarea></div>`;
+    }
+    return `<div class="blk blk-form"><div class="blk-head"><span>${esc(b.name)}</span>${ctl}</div>` +
+      b.fields.map((f, j) => `<label class="ff"><span>${esc(f.label)}</span><textarea class="ta" rows="1" data-b="${i}" data-f="${j}">${esc(f.value)}</textarea></label>`).join('') + '</div>';
+  }).join('');
+  $$('#edBlocks .ta').forEach(autosize);
+}
+$('#edBlocks').addEventListener('input', e => {
+  const ta = e.target.closest('.ta'); if (!ta || !ed) return;
+  const b = ed.blocks[+ta.dataset.b];
+  if (ta.dataset.f != null) b.fields[+ta.dataset.f].value = ta.value; else b.text = ta.value;
+  autosize(ta);
+});
+$('#edBlocks').addEventListener('focusin', e => { if (e.target.classList.contains('ta')) lastField = e.target; });
+$('#edBlocks').addEventListener('click', async e => {
+  const mv = e.target.closest('[data-mv]');
+  if (mv) {
+    const i = +mv.dataset.b, j = i + +mv.dataset.mv;
+    [ed.blocks[i], ed.blocks[j]] = [ed.blocks[j], ed.blocks[i]];
+    lastField = null; renderBlocks(); return;
+  }
+  const rm = e.target.closest('[data-rmb]');
+  if (rm) {
+    const i = +rm.dataset.rmb, b = ed.blocks[i];
+    const filled = b.type === 'text' ? b.text.trim() : b.fields.some(f => f.value.trim());
+    if (filled && !(await ask(b.type === 'text' ? '이 메모 칸을 지울까요?' : `'${b.name}' 서식을 지울까요?`, '지우기', true))) return;
+    ed.blocks.splice(i, 1); lastField = null; renderBlocks();
+  }
+});
+function blockIndexOfFocus() { return lastField && lastField.isConnected ? +lastField.dataset.b : ed.blocks.length - 1; }
+function addBlock(block) {
+  const at = blockIndexOfFocus() + 1;
+  // 빈 메모 칸 하나만 있으면 그 자리를 서식으로 대체
+  if (ed.blocks.length === 1 && ed.blocks[0].type === 'text' && !ed.blocks[0].text.trim() && block.type === 'form') ed.blocks = [block];
+  else ed.blocks.splice(at, 0, block);
+  renderBlocks();
+  const idx = ed.blocks.indexOf(block);
+  const ta = $(`#edBlocks .ta[data-b="${idx}"]`);
+  if (ta) { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); ta.focus({ preventScroll: true }); lastField = ta; }
+}
+function renderEdImages() {
+  $('#edImgs').innerHTML = ed.images.map((im, i) =>
+    `<div class="ed-img"><img src="${imgURL(im)}" data-idx="${i}" alt="첨부 사진 ${i + 1}"><button data-rm="${i}" aria-label="사진 빼기">${I.x16}</button></div>`).join('');
+}
+$('#edImgs').addEventListener('click', e => {
+  const rm = e.target.closest('[data-rm]');
+  if (rm) { ed.images.splice(+rm.dataset.rm, 1); renderEdImages(); return; }
+  const img = e.target.closest('img[data-idx]');
+  if (img) openViewer(ed.images, +img.dataset.idx);
+});
+$('#edCancel').addEventListener('click', async () => {
+  if (edSnapshot() !== ed.orig && !(await ask('작성 중인 내용을 저장하지 않고 닫을까요?', '닫기', true))) return;
+  closeEditor();
+});
+$('#edSave').addEventListener('click', async () => {
+  let blocks = ed.blocks.map(b => b.type === 'text' ? { type: 'text', text: b.text.replace(/\s+$/, '') } : { type: 'form', name: b.name, fields: b.fields.map(f => ({ label: f.label, value: f.value.replace(/\s+$/, '') })) });
+  blocks = blocks.filter(b => b.type === 'form' || b.text.trim());
+  const hasContent = blocks.some(b => b.type === 'text' || b.fields.some(f => f.value.trim()));
+  if (!hasContent && !ed.images.length) { toast('내용을 입력하거나 사진을 추가해 주세요'); return; }
+  const mode = ed.mode, now = Date.now();
+  const rec = { id: ed.id, createdAt: mode === 'edit' ? ed.createdAt : now, updatedAt: mode === 'edit' ? now : null, blocks, images: ed.images };
+  try { await dbPut('records', rec); }
+  catch (err) { toast('저장하지 못했어요. 저장공간을 확인해 주세요'); return; }
+  const i = state.records.findIndex(x => x.id === rec.id);
+  if (i >= 0) state.records[i] = rec; else state.records.push(rec);
+  state.records.sort((a, b) => b.createdAt - a.createdAt);
+  computeCounts();
+  closeEditor();
+  if (mode === 'edit') rerenderKeep();
+  else { state.q = ''; if (tab === 'records') $('#search').value = ''; renderRecords(); window.scrollTo(0, 0); }
+  toast('저장했어요');
+  requestPersist();
+});
+
+/* 서식 넣기 */
+$('#edTplBtn').addEventListener('click', () => {
+  $('#tplChoices').innerHTML = settings.templates.map((t, i) =>
+    `<button class="choice" data-tpl="${i}">${esc(t.name)}<small>${esc(t.fields.slice(0, 6).join(' · '))}${t.fields.length > 6 ? ' …' : ''}</small></button>`).join('') ||
+    '<p class="hint">서식이 없어요. 설정에서 만들 수 있어요.</p>';
+  openModal('#tplMenu');
+});
+$('#tplChoices').addEventListener('click', e => {
+  const b = e.target.closest('[data-tpl]'); if (!b) return;
+  const t = settings.templates[+b.dataset.tpl];
+  closeModal('#tplMenu');
+  addBlock({ type: 'form', name: t.name, fields: t.fields.map(label => ({ label, value: '' })) });
+});
+$('#edMemoBtn').addEventListener('click', () => addBlock({ type: 'text', text: '' }));
+
+/* 단어 넣기 */
+let pickSort = settings.termSort;
+$('#edTermBtn').addEventListener('click', () => {
+  state.pq = ''; $('#pickSearch').value = ''; pickSort = settings.termSort;
+  renderPick(); openModal('#termPick');
+});
+function renderPick() {
+  $$('#pickSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === pickSort));
+  const q = state.pq.trim().toLowerCase();
+  const list = sortTermList(q ? state.terms.filter(t => [t.term, t.full, t.ko].some(s => (s || '').toLowerCase().includes(q))) : state.terms, pickSort);
+  $('#pickList').innerHTML = list.map(t =>
+    `<button class="pick" data-term="${esc(t.term)}"><b>${esc(t.term)}</b><span>${esc(t.ko || t.full)}</span>${termCount(t) ? `<small>${termCount(t)}회</small>` : ''}</button>`).join('') ||
+    '<p class="hint" style="padding:12px 4px">찾는 단어가 없어요.</p>';
+}
+$('#pickSearch').addEventListener('input', e => { state.pq = e.target.value; renderPick(); });
+$('#pickSort').addEventListener('click', e => { const c = e.target.closest('[data-sort]'); if (c) { pickSort = c.dataset.sort; renderPick(); } });
+$('#pickList').addEventListener('click', e => {
+  const b = e.target.closest('[data-term]'); if (!b) return;
+  closeModal('#termPick');
+  insertWord(b.dataset.term);
+});
+function insertWord(word) {
+  let ta = lastField && lastField.isConnected ? lastField : null;
+  if (!ta) {
+    const texts = $$('#edBlocks .ta:not([data-f])');
+    ta = texts[texts.length - 1];
+    if (!ta) { addBlock({ type: 'text', text: '' }); ta = lastField; }
+  }
+  const s = ta.selectionStart ?? ta.value.length, en = ta.selectionEnd ?? s;
+  const before = ta.value.slice(0, s), after = ta.value.slice(en);
+  const pre = before && !/\s$/.test(before) ? ' ' : '';
+  const post = after && /^\s/.test(after) ? '' : ' ';
+  ta.value = before + pre + word + post + after;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  const pos = (before + pre + word + post).length;
+  ta.focus(); ta.setSelectionRange(pos, pos);
+  lastField = ta;
+}
+
+/* 사진 넣기 */
+$('#edPhotoBtn').addEventListener('click', () => { suppressLockUntil = Date.now() + 180000; $('#edFile').click(); });
+$('#edFile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) {
+    try { const im = await compressImage(f); if (ed) ed.images.push(im); } catch (err) { toast('사진을 불러오지 못했어요'); }
+  }
+  if (ed) renderEdImages();
+  suppressLockUntil = 0;
+});
+
+/* ───────── 사진 보기 ───────── */
+let vw = { imgs: [], i: 0 };
+function openViewer(imgs, i) { vw = { imgs, i }; $('#viewer').classList.remove('hidden'); showVw(); }
+function showVw() {
+  $('#vwImg').src = imgURL(vw.imgs[vw.i]);
+  const many = vw.imgs.length > 1;
+  $('#vwCount').textContent = many ? `${vw.i + 1} / ${vw.imgs.length}` : '';
+  $('#vwPrev').classList.toggle('hidden', !many); $('#vwNext').classList.toggle('hidden', !many);
+}
+$('#vwPrev').addEventListener('click', e => { e.stopPropagation(); vw.i = (vw.i - 1 + vw.imgs.length) % vw.imgs.length; showVw(); });
+$('#vwNext').addEventListener('click', e => { e.stopPropagation(); vw.i = (vw.i + 1) % vw.imgs.length; showVw(); });
+$('#viewer').addEventListener('click', e => { if (!e.target.closest('.vw-btn')) $('#viewer').classList.add('hidden'); });
+
+/* ───────── 단어장 ───────── */
+function renderTerms() {
+  $$('#termSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === settings.termSort));
+  const q = state.tq.trim().toLowerCase();
+  const list = sortTermList(q ? state.terms.filter(t => [t.term, t.full, t.ko].some(s => (s || '').toLowerCase().includes(q))) : state.terms, settings.termSort);
+  $('#termList').innerHTML = list.map(t => {
+    const n = termCount(t);
+    return `<button class="term-item" data-id="${esc(t.id)}"><b>${esc(t.term)}</b><span>${esc(t.full)}</span><em>${esc(t.ko)}</em>${n ? `<small>${n}회</small>` : ''}</button>`;
+  }).join('');
+  $('#termEmpty').classList.toggle('hidden', list.length > 0);
+  updateCount();
+}
+$('#termSort').addEventListener('click', e => {
+  const c = e.target.closest('[data-sort]'); if (!c) return;
+  settings.termSort = c.dataset.sort; saveSettings(); renderTerms();
+});
+$('#termList').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  openTermEdit(state.terms.find(t => t.id === b.dataset.id));
+});
+function showTerm(key) {
+  const list = state.terms.filter(t => t.term.toLowerCase() === key);
+  if (!list.length) return;
+  $('#tvBody').innerHTML = list.map(t =>
+    `<div class="tv-item"><div class="tv-term">${esc(t.term)}</div>${t.full ? `<div class="tv-full">${esc(t.full)}</div>` : ''}${t.ko ? `<div class="tv-ko">${esc(t.ko)}</div>` : ''}<button class="tv-edit" data-edit="${esc(t.id)}">단어장에서 편집</button></div>`).join('');
+  openModal('#termView');
+}
+$('#tvBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-edit]'); if (!b) return;
+  closeModal('#termView');
+  openTermEdit(state.terms.find(t => t.id === b.dataset.edit));
+});
+let teCur = null;
+function openTermEdit(t) {
+  teCur = t || null;
+  $('#teTitle').textContent = t ? '단어 편집' : '단어 추가';
+  $('#teTerm').value = t ? t.term : (tab === 'terms' ? state.tq.trim() : '');
+  $('#teFull').value = t ? t.full || '' : '';
+  $('#teKo').value = t ? t.ko || '' : '';
+  $('#teDel').classList.toggle('hidden', !t);
+  openModal('#termEdit');
+  if (!t) setTimeout(() => $('#teTerm').focus(), 60);
+}
+$('#teSave').addEventListener('click', async () => {
+  const term = $('#teTerm').value.trim(), full = $('#teFull').value.trim(), ko = $('#teKo').value.trim();
+  if (!term) { toast('약어를 입력해 주세요'); return; }
+  if (!full && !ko) { toast('뜻을 하나 이상 입력해 주세요'); return; }
+  const dup = state.terms.find(t => t.term.toLowerCase() === term.toLowerCase() && (!teCur || t.id !== teCur.id));
+  if (dup && !(await ask(`'${dup.term}'은(는) 이미 단어장에 있어요.\n뜻이 여러 개라면 함께 저장할 수 있어요. 저장할까요?`, '저장'))) return;
+  const item = { id: teCur ? teCur.id : uid(), term, full, ko };
+  await dbPut('terms', item);
+  const i = state.terms.findIndex(t => t.id === item.id);
+  if (i >= 0) state.terms[i] = item; else state.terms.push(item);
+  closeModal('#termEdit'); termsChanged(); toast('저장했어요');
+});
+$('#teDel').addEventListener('click', async () => {
+  if (!teCur || !(await ask(`'${teCur.term}'을(를) 단어장에서 삭제할까요?`, '삭제', true))) return;
+  await dbDel('terms', teCur.id);
+  state.terms = state.terms.filter(t => t.id !== teCur.id);
+  closeModal('#termEdit'); termsChanged(); toast('삭제했어요');
+});
+
+/* ───────── 서식 편집 ───────── */
+let tpeCur = null, tpeFields = [];
+function openTplEdit(t) {
+  tpeCur = t || null;
+  tpeFields = t ? [...t.fields] : ['병상', '이니셜', ''];
+  $('#tpeTitle').textContent = t ? '서식 편집' : '새 서식';
+  $('#tpeName').value = t ? t.name : '';
+  $('#tpeDel').classList.toggle('hidden', !t);
+  renderTpeFields();
+  openModal('#tplEdit');
+}
+function renderTpeFields() {
+  const n = tpeFields.length;
+  $('#tpeFields').innerHTML = tpeFields.map((f, i) =>
+    `<div class="f-row"><input value="${esc(f)}" data-fi="${i}" placeholder="항목 이름" autocomplete="off">` +
+    `<button data-fmv="-1" data-fi="${i}" ${i === 0 ? 'style="visibility:hidden"' : ''} aria-label="위로">${I.up}</button>` +
+    `<button data-fmv="1" data-fi="${i}" ${i === n - 1 ? 'style="visibility:hidden"' : ''} aria-label="아래로">${I.down}</button>` +
+    `<button data-frm="${i}" aria-label="항목 삭제">${I.x}</button></div>`).join('');
+}
+$('#tpeFields').addEventListener('input', e => { const i = e.target.dataset.fi; if (i != null) tpeFields[+i] = e.target.value; });
+$('#tpeFields').addEventListener('click', e => {
+  const mv = e.target.closest('[data-fmv]');
+  if (mv) { const i = +mv.dataset.fi, j = i + +mv.dataset.fmv; [tpeFields[i], tpeFields[j]] = [tpeFields[j], tpeFields[i]]; renderTpeFields(); return; }
+  const rm = e.target.closest('[data-frm]');
+  if (rm) { tpeFields.splice(+rm.dataset.frm, 1); renderTpeFields(); }
+});
+$('#tpeAdd').addEventListener('click', () => {
+  tpeFields.push(''); renderTpeFields();
+  const inputs = $$('#tpeFields input'); inputs[inputs.length - 1].focus();
+});
+$('#tpeSave').addEventListener('click', () => {
+  const name = $('#tpeName').value.trim();
+  const fields = tpeFields.map(f => f.trim()).filter(Boolean);
+  if (!name) { toast('서식 이름을 입력해 주세요'); return; }
+  if (!fields.length) { toast('항목을 하나 이상 넣어 주세요'); return; }
+  if (tpeCur) Object.assign(tpeCur, { name, fields });
+  else settings.templates.push({ id: uid(), name, fields });
+  saveSettings(); closeModal('#tplEdit'); renderSettings(); toast('서식을 저장했어요');
+});
+$('#tpeDel').addEventListener('click', async () => {
+  if (!tpeCur || !(await ask(`'${tpeCur.name}' 서식을 삭제할까요?\n이미 저장한 기록은 그대로 남아요.`, '삭제', true))) return;
+  settings.templates = settings.templates.filter(t => t !== tpeCur);
+  saveSettings(); closeModal('#tplEdit'); renderSettings(); toast('서식을 삭제했어요');
+});
+
+/* ───────── 설정 ───────── */
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (tab === 'settings') renderSettings(); });
+function renderSettings() {
+  const on = !!settings.pinHash;
+  const tv = settings.termView;
+  $('#view-settings').innerHTML = `
+  <section class="set"><h3>보안</h3>
+    <div class="set-row"><div><b>PIN 잠금</b><small>${on ? '앱을 열거나 다른 앱에서 돌아올 때 PIN을 물어요' : '꺼져 있어요'}</small></div><span class="badge ${on ? 'on' : ''}">${on ? '켜짐' : '꺼짐'}</span></div>
+    ${on ? `<button class="set-btn" data-s="pinChange">PIN 변경</button>
+      <button class="set-btn" data-s="sq">PIN 찾기용 보안 질문<small>${settings.sqHash ? '설정됨' : '설정 안 됨'}</small></button>
+      <button class="set-btn" data-s="pinOff">PIN 잠금 끄기</button>`
+      : '<button class="set-btn" data-s="pinOn">PIN 설정</button>'}
+  </section>
+  <section class="set"><h3>서식</h3>
+    <p class="hint">작성 화면의 [서식] 버튼으로 불러오는 입력 틀이에요. 눌러서 항목을 고칠 수 있어요.</p>
+    ${settings.templates.map((t, i) => `<button class="set-btn" data-s="tpl" data-ti="${i}">${esc(t.name)}<small>항목 ${t.fields.length}개</small></button>`).join('')}
+    <button class="set-btn add" data-s="tplNew">+ 새 서식 만들기</button>
+    <button class="set-btn" data-s="tplRestore">기본 서식 다시 넣기</button>
+  </section>
+  <section class="set"><h3>단어장</h3>
+    <div class="set-row" style="margin-bottom:0"><div><b>기록에서 약어 뜻 보기</b></div></div>
+    <div class="seg" id="tvSeg">
+      <button data-tv="off" class="${tv === 'off' ? 'on' : ''}">끄기</button>
+      <button data-tv="tap" class="${tv === 'tap' ? 'on' : ''}">눌러서 보기</button>
+      <button data-tv="inline" class="${tv === 'inline' ? 'on' : ''}">옆에 표시</button>
+    </div>
+    <p class="hint">${tv === 'off' ? '약어를 표시하지 않아요.' : tv === 'tap' ? '약어에 밑줄이 생기고, 누르면 뜻이 떠요.' : 'NPO(금식)처럼 약어 옆에 뜻을 함께 보여 줘요.'}</p>
+    <button class="set-btn" data-s="termsRestore">기본 단어 다시 넣기<small>단어 ${state.terms.length}개</small></button>
+  </section>
+  <section class="set"><h3>백업</h3>
+    <p class="hint">기록은 이 기기 안에만 저장돼요. 폰을 바꾸거나 브라우저 데이터를 지우면 사라지니 필요할 때 백업 파일로 옮기세요. 백업 파일은 잠겨 있지 않으니 보관에 주의하세요.</p>
+    <button class="set-btn" data-s="export">백업 파일 저장</button>
+    <button class="set-btn" data-s="import">백업 파일 불러오기</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </section>
+  <section class="set"><h3>데이터</h3>
+    <p class="hint" id="usage">기록 ${state.records.length}개</p>
+    <button class="set-btn danger" data-s="wipe">모든 기록 삭제</button>
+  </section>
+  <section class="set"><h3>안내</h3>
+    <p class="hint">환자 실명 대신 병상 번호와 이니셜을 쓰는 걸 권해요. PIN은 화면 잠금이며 기록 자체를 암호화하지는 않아요.</p>
+    ${installPrompt ? '<button class="set-btn" data-s="install">홈 화면에 앱 설치</button>' : ''}
+    <p class="ver">인계 메모 v1.1</p>
+  </section>`;
+  $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then(est => { const u = $('#usage'); if (u) u.textContent = `기록 ${state.records.length}개 · 사용 중 약 ${fmtBytes(est.usage || 0)}`; }).catch(() => {});
+  }
+}
+$('#view-settings').addEventListener('click', async e => {
+  const seg = e.target.closest('[data-tv]');
+  if (seg) { settings.termView = seg.dataset.tv; saveSettings(); recDirty = true; renderSettings(); return; }
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  switch (b.dataset.s) {
+    case 'pinOn': openLock('enable'); break;
+    case 'pinChange': openLock('change'); break;
+    case 'pinOff': openLock('disable'); break;
+    case 'sq': openSQ(false); break;
+    case 'tpl': openTplEdit(settings.templates[+b.dataset.ti]); break;
+    case 'tplNew': openTplEdit(null); break;
+    case 'tplRestore': {
+      const names = new Set(settings.templates.map(t => t.name));
+      const add = DEFAULT_TEMPLATES.filter(t => !names.has(t.name)).map(t => ({ ...clone(t), id: uid() }));
+      if (!add.length) { toast('기본 서식이 모두 들어 있어요'); break; }
+      settings.templates.push(...add); saveSettings(); renderSettings(); toast(`서식 ${add.length}개를 넣었어요`);
+      break;
+    }
+    case 'termsRestore': {
+      const have = new Set(state.terms.map(t => t.term.toLowerCase() + '|' + (t.full || '').toLowerCase()));
+      const add = DEFAULT_TERMS.filter(([t, f]) => !have.has(t.toLowerCase() + '|' + f.toLowerCase())).map(([term, full, ko]) => ({ id: uid(), term, full, ko }));
+      if (!add.length) { toast('기본 단어가 모두 들어 있어요'); break; }
+      await dbPutMany('terms', add); state.terms.push(...add); termsChanged(); renderSettings(); toast(`${add.length}개 단어를 넣었어요`);
+      break;
+    }
+    case 'export': exportBackup(); break;
+    case 'import': $('#importFile').click(); break;
+    case 'wipe':
+      if (await ask(`인계 기록 ${state.records.length}개와 첨부 사진을 모두 삭제할까요?\n단어장과 서식은 남아요. 되돌릴 수 없어요.`, '모두 삭제', true)) {
+        await wipeRecords(); renderSettings(); toast('모든 기록을 삭제했어요');
+      }
+      break;
+    case 'install':
+      if (installPrompt) { installPrompt.prompt(); installPrompt = null; renderSettings(); }
+      break;
+  }
+});
+async function wipeRecords() {
+  await dbClear('records'); state.records.forEach(releaseImgs); state.records = []; computeCounts(); renderRecords();
+}
+
+/* ───────── 백업 ───────── */
+const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+async function exportBackup() {
+  toast('백업 파일을 만드는 중…');
+  const out = { app: 'handover-memo', version: 2, exportedAt: Date.now(), templates: settings.templates, terms: state.terms, records: [] };
+  for (const r of state.records) {
+    out.records.push({ ...r, images: await Promise.all(r.images.map(async im => ({ id: im.id, w: im.w, h: im.h, data: await blobToDataURL(im.blob) }))) });
+  }
+  const d = new Date();
+  const name = `인계메모_백업_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.json`;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+async function importBackup(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (e) { toast('백업 파일을 읽지 못했어요'); return; }
+  if (!data || data.app !== 'handover-memo') { toast('인계 메모 백업 파일이 아니에요'); return; }
+  const haveR = new Set(state.records.map(r => r.id)), haveT = new Set(state.terms.map(t => t.id));
+  const newR = (data.records || []).filter(r => r && r.id && !haveR.has(r.id));
+  const newT = (data.terms || []).filter(t => t && t.id && t.term && !haveT.has(t.id));
+  const tplNames = new Set(settings.templates.map(t => t.name));
+  const newTpl = (Array.isArray(data.templates) ? data.templates : []).filter(t => t && t.name && Array.isArray(t.fields) && !tplNames.has(t.name));
+  if (!newR.length && !newT.length && !newTpl.length) { toast('새로 추가할 내용이 없어요'); return; }
+  if (!(await ask(`기록 ${newR.length}개, 단어 ${newT.length}개, 서식 ${newTpl.length}개를 추가할까요?\n이미 있는 것은 건너뛰어요.`, '추가'))) return;
+  try {
+    const recs = [];
+    for (const r of newR) {
+      const images = [];
+      for (const im of r.images || []) images.push({ id: im.id || uid(), w: im.w, h: im.h, blob: await (await fetch(im.data)).blob() });
+      recs.push(normRecord({ id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt || null, blocks: r.blocks, text: r.text, images }));
+    }
+    const terms = newT.map(t => ({ id: t.id, term: t.term, full: t.full || '', ko: t.ko || '' }));
+    if (recs.length) await dbPutMany('records', recs);
+    if (terms.length) await dbPutMany('terms', terms);
+    if (newTpl.length) { settings.templates.push(...newTpl.map(t => ({ id: uid(), name: t.name, fields: t.fields.map(String) }))); saveSettings(); }
+    state.records.push(...recs); state.records.sort((a, b) => b.createdAt - a.createdAt);
+    state.terms.push(...terms);
+    termsChanged(); renderRecords(); renderSettings(); requestPersist();
+    toast('백업을 불러왔어요');
+  } catch (e) { toast('불러오는 중 문제가 생겼어요'); }
+}
+
+/* ───────── 해시 ───────── */
+async function hashStr(str, salt) {
+  const data = new TextEncoder().encode(salt + ':' + str);
+  if (crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', data);
+    return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  let h = 0x811c9dc5; for (const c of data) { h ^= c; h = Math.imul(h, 16777619) >>> 0; }
+  return 'f' + h.toString(16);
+}
+
+/* ───────── 보안 질문 ───────── */
+let sqRequired = false;
+function openSQ(required) {
+  sqRequired = required;
+  const sel = $('#sqSel');
+  const custom = settings.sqQ && !SQ_LIST.includes(settings.sqQ);
+  sel.innerHTML = SQ_LIST.map(q => `<option>${esc(q)}</option>`).join('') + '<option value="__custom">직접 입력</option>';
+  sel.value = custom ? '__custom' : (settings.sqQ || SQ_LIST[0]);
+  $('#sqCustom').value = custom ? settings.sqQ : '';
+  $('#sqCustomWrap').classList.toggle('hidden', sel.value !== '__custom');
+  $('#sqAns').value = ''; $('#sqErr').textContent = '';
+  $('#sqCancel').classList.toggle('hidden', required);
+  openModal('#sqModal');
+}
+$('#sqSel').addEventListener('change', e => $('#sqCustomWrap').classList.toggle('hidden', e.target.value !== '__custom'));
+$('#sqCancel').addEventListener('click', () => closeModal('#sqModal'));
+$('#sqSave').addEventListener('click', async () => {
+  const sel = $('#sqSel').value;
+  const q = sel === '__custom' ? $('#sqCustom').value.trim() : sel;
+  const a = normAns($('#sqAns').value);
+  if (!q) { $('#sqErr').textContent = '질문을 입력해 주세요'; return; }
+  if (a.length < 2) { $('#sqErr').textContent = '답을 두 글자 이상 입력해 주세요'; return; }
+  const salt = uid();
+  Object.assign(settings, { sqQ: q, sqSalt: salt, sqHash: await hashStr(a, salt) });
+  saveSettings(); closeModal('#sqModal');
+  toast('보안 질문을 저장했어요');
+  if (tab === 'settings') renderSettings();
+});
+
+/* PIN 찾기 */
+const rc = { fails: 0, until: 0 };
+let rcTimer;
+function openRecover() {
+  if (!settings.sqHash) { giveUpReset(); return; }
+  $('#rcQ').textContent = settings.sqQ;
+  $('#rcAns').value = ''; $('#rcErr').textContent = '';
+  openModal('#rcModal');
+  if (Date.now() < rc.until) rcCountdown();
+  setTimeout(() => $('#rcAns').focus(), 60);
+}
+function rcCountdown() {
+  clearInterval(rcTimer);
+  const tick = () => {
+    const left = Math.ceil((rc.until - Date.now()) / 1000);
+    if (left <= 0) { clearInterval(rcTimer); $('#rcErr').textContent = ''; return; }
+    $('#rcErr').textContent = `여러 번 틀렸어요. ${left}초 뒤에 다시 시도하세요`;
+  };
+  tick(); rcTimer = setInterval(tick, 500);
+}
+async function rcSubmit() {
+  if (Date.now() < rc.until) return;
+  const ok = (await hashStr(normAns($('#rcAns').value), settings.sqSalt)) === settings.sqHash;
+  if (ok) { rc.fails = 0; closeModal('#rcModal'); openLock('reset'); return; }
+  rc.fails++; $('#rcAns').value = '';
+  if (rc.fails >= 5) { rc.fails = 0; rc.until = Date.now() + 60000; rcCountdown(); }
+  else $('#rcErr').textContent = `답이 맞지 않아요 (${rc.fails}/5)`;
+}
+$('#rcOk').addEventListener('click', rcSubmit);
+$('#rcAns').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rcSubmit(); } });
+$('#rcCancel').addEventListener('click', () => closeModal('#rcModal'));
+$('#rcGiveUp').addEventListener('click', () => { closeModal('#rcModal'); giveUpReset(); });
+async function giveUpReset() {
+  if (!(await ask('보안 질문 없이 PIN을 초기화하려면 이 기기에 저장된 모든 인계 기록과 사진을 삭제해야 해요.\n단어장과 서식은 남아요. 계속할까요?', '기록 삭제 후 초기화', true))) return;
+  await wipeRecords();
+  Object.assign(settings, { pinHash: null, pinSalt: null, pinLen: 0, sqQ: null, sqHash: null, sqSalt: null }); saveSettings();
+  lock.until = 0; lock.fails = 0; clearInterval(cdTimer);
+  openLock('setup');
+}
+
+/* ───────── PIN 잠금 ───────── */
+const lock = { mode: null, step: 0, input: '', first: '', fails: 0, until: 0, busy: false };
+const NEW_TXT = ['PIN 설정', '기록을 보호할 숫자 4~6자리를 정해 주세요'];
+const CONFIRM_TXT = ['PIN 확인', '한 번 더 입력해 주세요'];
+const LOCK_TXT = {
+  setup0: NEW_TXT, enable0: NEW_TXT, change1: ['새 PIN 입력', '숫자 4~6자리'], reset0: ['새 PIN 정하기', '숫자 4~6자리로 새 PIN을 정해 주세요'],
+  setup1: CONFIRM_TXT, enable1: CONFIRM_TXT, change2: CONFIRM_TXT, reset1: CONFIRM_TXT,
+  unlock0: ['PIN 입력', '인계 메모를 열려면 PIN을 입력하세요'],
+  change0: ['현재 PIN 입력', 'PIN을 바꾸려면 지금 PIN을 입력하세요'],
+  disable0: ['현재 PIN 입력', '확인하면 PIN 잠금을 꺼요'],
+};
+function lockKind() {
+  const k = lock.mode + lock.step;
+  if (k === 'setup0' || k === 'enable0' || k === 'change1' || k === 'reset0') return 'new';
+  if (k === 'setup1' || k === 'enable1' || k === 'change2' || k === 'reset1') return 'confirm';
+  return 'verify';
+}
+function openLock(mode) {
+  Object.assign(lock, { mode, step: 0, input: '', first: '' });
+  $('#lockMsg').textContent = '';
+  $('#lock').classList.remove('hidden');
+  drawLock();
+  if (mode === 'unlock' && Date.now() < lock.until) lockCountdown();
+}
+function closeLock() { lock.mode = null; $('#lock').classList.add('hidden'); }
+function drawLock() {
+  const [t, s] = LOCK_TXT[lock.mode + lock.step];
+  $('#lockTitle').textContent = t; $('#lockSub').textContent = s;
+  const kind = lockKind();
+  const n = kind === 'verify' ? settings.pinLen : kind === 'confirm' ? lock.first.length : Math.max(4, lock.input.length);
+  $('#dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < lock.input.length ? 'on' : ''}"></i>`).join('');
+  $('#lockOk').classList.toggle('hidden', kind !== 'new');
+  $('#lockOk').disabled = lock.input.length < 4;
+  $('#lockForgot').classList.toggle('hidden', lock.mode !== 'unlock');
+  $('#lockCancel').classList.toggle('hidden', !['change', 'disable', 'enable', 'reset'].includes(lock.mode));
+}
+function lockShake() { const el = $('#lockInner'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); if (navigator.vibrate) navigator.vibrate(120); }
+let cdTimer;
+function lockCountdown() {
+  clearInterval(cdTimer);
+  const tick = () => {
+    const left = Math.ceil((lock.until - Date.now()) / 1000);
+    if (left <= 0) { clearInterval(cdTimer); $('#lockMsg').textContent = ''; return; }
+    $('#lockMsg').textContent = `여러 번 틀렸어요. ${left}초 뒤에 다시 시도하세요`;
+  };
+  tick(); cdTimer = setInterval(tick, 500);
+}
+async function lockKey(k) {
+  if (!lock.mode || lock.busy) return;
+  const kind = lockKind();
+  if (kind === 'verify' && Date.now() < lock.until) return;
+  if (k === 'back') { lock.input = lock.input.slice(0, -1); drawLock(); return; }
+  if (k === 'ok') {
+    if (kind === 'new' && lock.input.length >= 4) { lock.first = lock.input; lock.input = ''; lock.step++; $('#lockMsg').textContent = ''; drawLock(); }
+    return;
+  }
+  const max = kind === 'verify' ? settings.pinLen : kind === 'confirm' ? lock.first.length : 6;
+  if (lock.input.length >= max) return;
+  lock.input += k; $('#lockMsg').textContent = ''; drawLock();
+  if (lock.input.length < max) return;
+
+  if (kind === 'new') { lockKey('ok'); return; }
+  lock.busy = true;
+  try {
+    if (kind === 'verify') {
+      const ok = (await hashStr(lock.input, settings.pinSalt)) === settings.pinHash;
+      if (ok) {
+        lock.fails = 0;
+        if (lock.mode === 'unlock') closeLock();
+        else if (lock.mode === 'change') { lock.step = 1; lock.input = ''; drawLock(); }
+        else if (lock.mode === 'disable') {
+          Object.assign(settings, { pinHash: null, pinSalt: null, pinLen: 0 }); saveSettings();
+          closeLock(); toast('PIN 잠금을 껐어요'); if (tab === 'settings') renderSettings();
+        }
+      } else {
+        lock.fails++; lock.input = ''; lockShake(); drawLock();
+        if (lock.fails >= 5) { lock.fails = 0; lock.until = Date.now() + 30000; lockCountdown(); }
+        else $('#lockMsg').textContent = `PIN이 맞지 않아요 (${lock.fails}/5)`;
+      }
+    } else if (kind === 'confirm') {
+      if (lock.input === lock.first) {
+        const salt = uid();
+        Object.assign(settings, { pinSalt: salt, pinHash: await hashStr(lock.input, salt), pinLen: lock.input.length, pinSetupDone: true });
+        saveSettings();
+        const m = lock.mode; closeLock();
+        lock.until = 0; lock.fails = 0; clearInterval(cdTimer);
+        if ((m === 'setup' || m === 'enable') && !settings.sqHash) openSQ(true);
+        else toast(m === 'change' ? 'PIN을 바꿨어요' : m === 'reset' ? '새 PIN을 정했어요' : 'PIN을 설정했어요');
+        if (tab === 'settings') renderSettings();
+      } else {
+        lock.input = ''; lock.first = ''; lock.step--; lockShake(); drawLock();
+        $('#lockMsg').textContent = '두 번 입력한 PIN이 달라요. 다시 정해 주세요';
+      }
+    }
+  } finally { lock.busy = false; }
+}
+$('#pad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) lockKey(b.dataset.k); });
+$('#lockOk').addEventListener('click', () => lockKey('ok'));
+$('#lockCancel').addEventListener('click', () => { if (lock.mode === 'reset') openLock('unlock'); else closeLock(); });
+$('#lockForgot').addEventListener('click', openRecover);
+document.addEventListener('keydown', e => {
+  if (!lock.mode || document.querySelector('.backdrop.top:not(.hidden)')) return;
+  if (/^[0-9]$/.test(e.key)) { e.preventDefault(); lockKey(e.key); }
+  else if (e.key === 'Backspace') { e.preventDefault(); lockKey('back'); }
+  else if (e.key === 'Enter') { e.preventDefault(); lockKey('ok'); }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if (settings.pinHash && !['unlock', 'setup', 'reset'].includes(lock.mode) && Date.now() > suppressLockUntil) {
+      $('#viewer').classList.add('hidden');
+      closeModal('#rcModal');
+      openLock('unlock');
+    }
+  } else if (suppressLockUntil > Date.now()) {
+    suppressLockUntil = Date.now() + 1500;
+  }
+});
+
+/* ───────── 시작 ───────── */
+(async function init() {
+  if (!settings.pinSetupDone) openLock('setup');
+  else if (settings.pinHash) openLock('unlock');
+  try {
+    db = await openDB();
+    if (!localStorage.getItem('hm_seeded')) {
+      await dbPutMany('terms', DEFAULT_TERMS.map(([term, full, ko]) => ({ id: uid(), term, full, ko })));
+      localStorage.setItem('hm_seeded', '1');
+    }
+    const [recs, terms] = await Promise.all([dbAll('records'), dbAll('terms')]);
+    state.records = recs.map(normRecord).sort((a, b) => b.createdAt - a.createdAt);
+    state.terms = terms; buildTermRegex(); computeCounts();
+    renderRecords();
+  } catch (e) {
+    $('#recEmpty').classList.remove('hidden');
+    $('#recEmpty').textContent = '저장소를 열 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.';
+  }
+  if (settings.pinSetupDone && settings.pinHash && !settings.sqHash) {
+    // 이전 버전에서 PIN만 정한 경우: 잠금 해제 후 보안 질문 설정 안내
+    const waitUnlock = setInterval(() => { if (!lock.mode) { clearInterval(waitUnlock); openSQ(true); } }, 400);
+  }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
