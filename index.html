@@ -270,7 +270,19 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .paste-box .dv-links{margin-top:8px}
 .paste-box .dv-links a{background:var(--bg,#fff)}
 .fld input.filled,.fld textarea.filled{border-color:var(--accent);background:var(--accent-weak)}
-#pasteBox{z-index:66}
+#pasteBox,#apiBox{z-index:66}
+.api-row{display:flex;gap:8px;margin-top:10px}
+.api-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;outline:none;background:var(--bg,#fff);color:var(--text)}
+.api-row input:focus{border-color:var(--accent)}
+.api-row .btn{flex:none;padding:10px 16px}
+.api-item img{width:56px;height:32px;object-fit:cover;border-radius:6px;background:var(--surface);flex:none}
+.api-item{align-items:center!important}
+.api-item .dthumb{flex:none}
+.api-item div{flex:1;min-width:0}
+.api-item div b{display:block;color:var(--accent);font-size:15px}
+.api-item div span{display:block;font-size:12.5px;color:var(--muted)}
+.paste-btns{display:flex;gap:8px}
+.paste-btns .btn{flex:1}
 #pasteText{width:100%;min-height:30vh;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;resize:vertical;outline:none;background:var(--bg,#fff);color:var(--text)}
 #pasteText:focus{border-color:var(--accent)}
 .sample-note{font-size:12.5px;color:var(--muted);background:var(--surface);border-radius:10px;padding:8px 10px;margin-top:10px}
@@ -455,8 +467,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   <div class="dialog">
     <h3 id="deTitle">약품 추가</h3>
     <div class="paste-box">
-      <button class="btn primary" id="dePasteBtn" style="width:100%">붙여넣어 채우기</button>
-      <p class="hint">약학정보원이나 의약품안전나라에서 약 상세 화면을 <b>전체 선택 → 복사</b>한 뒤 누르면 칸이 자동으로 채워져요. 사진은 함께 오지 않으니 화면을 캡처해서 아래 [사진 추가]로 넣어 주세요.</p>
+      <div class="paste-btns"><button class="btn primary" id="deApiBtn">식약처에서 검색</button><button class="btn" id="dePasteBtn" style="background:var(--bg,#fff)">붙여넣어 채우기</button></div>
+      <p class="hint"><b>식약처에서 검색</b>: 약 이름으로 찾아 고르면 생김새·사진까지 채워져요 (인터넷 필요).<br><b>붙여넣어 채우기</b>: 약학정보원 약 화면을 전체 복사한 뒤 누르면 칸이 채워져요.</p>
       <div class="dv-links"><a id="deFindNedrug" href="https://nedrug.mfds.go.kr/" target="_blank" rel="noopener">의약품안전나라에서 찾기</a><a href="https://www.health.kr/" target="_blank" rel="noopener">약학정보원 열기</a></div>
     </div>
     <label class="fld">약품명 (상품명)<input id="deName" autocomplete="off" placeholder="예: 타이레놀정500mg"></label>
@@ -479,7 +491,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
     <input type="file" id="deFile" accept="image/*" multiple hidden>
     <label class="fld">주의사항<textarea id="deCaution" rows="2"></textarea></label>
     <label class="fld">메모<textarea id="deMemo" rows="2"></textarea></label>
-    <label class="fld">약학정보원 링크 (선택)<input id="deLink" autocomplete="off" inputmode="url" placeholder="https://www.health.kr/drug/…"></label>
+    <label class="fld">참고 링크 (선택)<input id="deLink" autocomplete="off" inputmode="url" placeholder="https://www.health.kr/drug/…"></label>
     <div class="row-btns">
       <button class="btn hidden" id="deDel" style="color:var(--danger)">삭제</button>
       <button class="btn" data-close>취소</button>
@@ -487,6 +499,17 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
     </div>
   </div>
 </div>
+<!-- 식약처 검색 -->
+<div id="apiBox" class="backdrop hidden">
+  <div class="dialog">
+    <h3>식약처에서 약 찾기</h3>
+    <form id="apiForm" class="api-row"><input id="apiQ" type="search" placeholder="약 이름 (예: 타이레놀)" autocomplete="off" enterkeyhint="search"><button class="btn primary" type="submit">검색</button></form>
+    <p class="hint" id="apiMsg" style="margin-top:8px">상품명 일부만 넣어도 돼요. 자료: 식약처 의약품 낱알식별 정보</p>
+    <div class="pick-list" id="apiList"></div>
+    <div class="row-btns"><button class="btn hidden" id="apiMore">더 보기</button><button class="btn" data-close>닫기</button></div>
+  </div>
+</div>
+
 <!-- 붙여넣기 -->
 <div id="pasteBox" class="backdrop hidden">
   <div class="dialog">
@@ -1430,7 +1453,7 @@ function openDrugView(d) {
     `<div class="dv-rows">${rows.map(([k, v]) => `<div class="dv-row"><b>${k}</b><div>${esc(v)}</div></div>`).join('')}</div>` +
     (d.images && d.images.length ? `<div class="dv-imgs">${d.images.map((im, i) => `<img src="${imgURL(im)}" data-idx="${i}" alt="약품 사진 ${i + 1}">`).join('')}</div>` : '') +
     `<div class="dv-links"><a href="${esc(nedrugURL(d.name))}" target="_blank" rel="noopener">의약품안전나라에서 찾기</a>` +
-    (d.link ? `<a href="${esc(d.link)}" target="_blank" rel="noopener">약학정보원에서 보기</a>` : '') + '</div>' +
+    (d.link ? `<a href="${esc(d.link)}" target="_blank" rel="noopener">${/nedrug|mfds/.test(d.link) ? '식약처 상세정보 보기' : '약학정보원에서 보기'}</a>` : '') + '</div>' +
     '<p class="hint" style="margin-top:10px">인터넷이 연결되어 있을 때 열려요. 정확한 내용은 공식 정보와 처방을 확인해 주세요.</p>';
   openModal('#drugView');
 }
@@ -1714,6 +1737,9 @@ function parseDrugText(text) {
 }
 function applyPaste(text) {
   const r = parseDrugText(text);
+  return applyFields(r);
+}
+function applyFields(r) {
   if (r.name) {
     const ing = (r.ingr || '').split(/[\s,(]/)[0].replace(/(염산염|베실산염|푸마르산염|수화물|일수화물|나트륨|칼륨|칼슘)+$/, '');
     r.pron = [...new Set([drugShort(r.name), ing].filter(x => x && /[가-힣]/.test(x)))].join(' / ');
@@ -1721,6 +1747,7 @@ function applyPaste(text) {
   const keys = Object.keys(DE_FIELDS).filter(k => k !== 'memo' && r[k]);
   if (keys.length < 2) return false;
   let filled = 0, kept = 0;
+  if (!r.pron) delete r.pron;
   for (const k of Object.keys(DE_FIELDS)) {
     if (!r[k]) continue;
     const el = $(DE_FIELDS[k]);
@@ -1746,6 +1773,150 @@ $('#pasteApply').addEventListener('click', () => {
   if (applyPaste(t)) closeModal('#pasteBox');
   else toast('약 정보를 찾지 못했어요. 약 상세 화면 전체를 복사했는지 확인해 주세요');
 });
+
+/* ───────── 식약처 약품 검색 (중계 서버 경유) ───────── */
+// 중계 서버 주소를 여기에 넣어 두면 모든 사용자가 따로 설정하지 않아도 돼요. (설정 화면에서 바꿀 수도 있음)
+const DRUG_API_URL = '';
+const apiBase = () => String(settings.drugApi || DRUG_API_URL || '').trim().replace(/\/+$/, '');
+const gv = (o, ...ks) => {
+  if (!o) return '';
+  for (const k of ks) for (const kk of Object.keys(o)) {
+    if (kk.toLowerCase() !== k.toLowerCase()) continue;
+    const v = o[kk];
+    if (v != null && String(v).trim() && String(v).trim() !== '-' && String(v).trim().toLowerCase() !== 'null') return String(v).trim();
+  }
+  return '';
+};
+const stripTags = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+function apiItems(j) {
+  const body = (j && (j.body || (j.response && j.response.body))) || {};
+  const it = body.items;
+  const list = Array.isArray(it) ? it : it && it.item ? (Array.isArray(it.item) ? it.item : [it.item]) : [];
+  return { list, total: +body.totalCount || list.length };
+}
+async function apiGet(path, params) {
+  const base = apiBase();
+  if (!base) throw new Error('nosrv');
+  if (navigator.onLine === false) throw new Error('offline');
+  const res = await fetch(base + path + '?' + new URLSearchParams(params), { cache: 'no-store' });
+  const text = await res.text();
+  let j;
+  try { j = JSON.parse(text); } catch (e) { throw new Error('응답을 읽지 못했어요: ' + text.slice(0, 120)); }
+  if (j.error) throw new Error(j.error + (j.detail ? ' · ' + stripTags(j.detail).slice(0, 120) : ''));
+  const h = j.header || (j.response && j.response.header);
+  if (h && h.resultCode && h.resultCode !== '00') throw new Error(`${h.resultMsg || '오류'} (${h.resultCode})`);
+  return j;
+}
+const apiErrText = e => e.message === 'nosrv' ? '약품 검색 서버가 아직 설정되지 않았어요. 설정 → "약품 검색 서버"에 주소를 넣어 주세요.'
+  : e.message === 'offline' ? '인터넷에 연결되어 있지 않아요.' : '검색하지 못했어요. ' + e.message;
+function mapGrn(it) {
+  const full = gv(it, 'ITEM_NAME', 'itemName');
+  const paren = full.match(/\(([^()]*[가-힣][^()]*)\)\s*$/);
+  const name = unitShort(paren ? full.slice(0, paren.index) : full).trim();
+  const amt = (unitShort(full).match(/([\d.]+)\s*(mg|mcg|g|mL)/i) || [])[0] || '';
+  const form = gv(it, 'FORM_CODE_NAME', 'formCodeName');
+  const r = {
+    name,
+    ingr: paren ? unitShort(paren[1]) + (amt && !/\d/.test(paren[1]) ? ' ' + amt.replace(/\s+/g, '') : '') : '',
+    cls: gv(it, 'CLASS_NAME', 'className'),
+    strength: [amt.replace(/\s+/g, ''), form].filter(Boolean).join(' '),
+    route: /정|캡슐/.test(form + full) ? 'PO' : '',
+    color: [gv(it, 'COLOR_CLASS1', 'colorClass1'), gv(it, 'COLOR_CLASS2', 'colorClass2')].filter(Boolean).join(' / '),
+    shape: gv(it, 'DRUG_SHAPE', 'drugShape'),
+    imprint: [gv(it, 'PRINT_FRONT', 'printFront'), gv(it, 'PRINT_BACK', 'printBack')].filter(Boolean).join(' / '),
+  };
+  const seq = gv(it, 'ITEM_SEQ', 'itemSeq');
+  if (seq) r.link = 'https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=' + encodeURIComponent(seq);
+  const size = [gv(it, 'LENG_LONG', 'lengLong'), gv(it, 'LENG_SHORT', 'lengShort'), gv(it, 'THICK', 'thick')].filter(Boolean);
+  const memo = [];
+  const rx = gv(it, 'ETC_OTC_NAME', 'etcOtcName'); if (rx) memo.push('구분: ' + rx);
+  const ent = gv(it, 'ENTP_NAME', 'entpName'); if (ent) memo.push('제조/수입: ' + ent);
+  const chart = gv(it, 'CHART', 'chart'); if (chart) memo.push('성상: ' + chart);
+  if (size.length) memo.push('크기(mm): ' + size.join(' × '));
+  memo.push(`식약처 낱알식별 정보에서 가져옴 (${new Date().toLocaleDateString('ko-KR')})`);
+  r.memo = memo.join('\n');
+  r._seq = seq; r._img = gv(it, 'ITEM_IMAGE', 'itemImage'); r._ent = ent; r._chart = chart;
+  return r;
+}
+let apiState = { q: '', page: 1, list: [], total: 0 };
+function openApiSearch() {
+  const n = $('#deName').value.trim();
+  $('#apiQ').value = drugShort(n) || n;
+  $('#apiList').innerHTML = '';
+  $('#apiMore').classList.add('hidden');
+  $('#apiMsg').textContent = apiBase() ? '상품명 일부만 넣어도 돼요. 자료: 식약처 의약품 낱알식별 정보' : apiErrText(new Error('nosrv'));
+  openModal('#apiBox');
+  if ($('#apiQ').value) apiSearch(true); else setTimeout(() => $('#apiQ').focus(), 60);
+}
+async function apiSearch(reset) {
+  const q = $('#apiQ').value.trim();
+  if (!q) { toast('약 이름을 넣어 주세요'); return; }
+  if (reset) apiState = { q, page: 1, list: [], total: 0 };
+  $('#apiMsg').textContent = '찾는 중…';
+  try {
+    const j = await apiGet('/grn', { item_name: apiState.q, pageNo: apiState.page, numOfRows: 20 });
+    const { list, total } = apiItems(j);
+    apiState.list.push(...list); apiState.total = total;
+    renderApiList();
+    $('#apiMsg').textContent = apiState.list.length ? `${total}개 중 ${apiState.list.length}개 · 눌러서 고르세요` : '찾는 약이 없어요. 이름을 짧게 넣어 보세요.';
+  } catch (e) { $('#apiMsg').textContent = apiErrText(e); }
+}
+function renderApiList() {
+  $('#apiList').innerHTML = apiState.list.map((it, i) => {
+    const m = mapGrn(it);
+    const look = [m.color, m.shape, m.imprint && `"${m.imprint}"`].filter(Boolean).join(' · ');
+    return `<button class="pick api-item" data-i="${i}">${m._img ? `<img src="${esc(m._img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<span class="dthumb" style="width:56px;height:32px;border-radius:6px">${pillSVG(m, 28)}</span>`}<div><b>${esc(gv(it, 'ITEM_NAME', 'itemName'))}</b><span>${esc([m._ent, look].filter(Boolean).join(' · '))}</span></div></button>`;
+  }).join('');
+  $('#apiMore').classList.toggle('hidden', apiState.list.length >= apiState.total);
+}
+$('#apiForm').addEventListener('submit', e => { e.preventDefault(); apiSearch(true); });
+$('#apiMore').addEventListener('click', () => { apiState.page++; apiSearch(false); });
+$('#apiList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-i]'); if (!b) return;
+  const it = apiState.list[+b.dataset.i]; if (!it) return;
+  const r = mapGrn(it);
+  $('#apiMsg').textContent = '정보를 가져오는 중…';
+  // 일반의약품이면 e약은요에서 효능·주의사항·보관법 보충
+  if (r._seq) {
+    try {
+      const { list } = apiItems(await apiGet('/easy', { item_seq: r._seq, numOfRows: 1 }));
+      const ei = list[0];
+      if (ei) {
+        const eff = stripTags(gv(ei, 'efcyQesitm'));
+        if (eff && !r.cls) r.cls = eff.split(/\.\s/)[0].slice(0, 60);
+        const warn = [stripTags(gv(ei, 'atpnWarnQesitm')), stripTags(gv(ei, 'atpnQesitm'))].filter(Boolean).join(' ');
+        if (warn) r.caution = warn.length > 220 ? warn.slice(0, 218) + '…' : warn;
+        const dep = stripTags(gv(ei, 'depositMethodQesitm'));
+        if (dep) r.memo = '보관: ' + dep + '\n' + r.memo;
+      }
+    } catch (err) { /* e약은요는 일반의약품만 있어서 없을 수 있음 */ }
+  }
+  // 알약 사진
+  if (r._img) {
+    try {
+      const res = await fetch(apiBase() + '/img?u=' + encodeURIComponent(r._img));
+      if (res.ok && /^image\//.test(res.headers.get('Content-Type') || '')) {
+        const im = await compressImage(await res.blob());
+        if (!deImages.length) deImages.push(im); else deImages.unshift(im);
+        renderDeImgs();
+      }
+    } catch (err) {}
+  }
+  closeModal('#apiBox');
+  ['_seq', '_img', '_ent', '_chart'].forEach(k => delete r[k]);
+  applyFields(r);
+});
+$('#deApiBtn').addEventListener('click', openApiSearch);
+async function apiCheck() {
+  const out = $('#apiCheckMsg');
+  out.textContent = '확인 중…';
+  try {
+    const j = await apiGet('/grn', { item_name: '타이레놀', numOfRows: 1 });
+    const { list, total } = apiItems(j);
+    out.textContent = list.length ? `연결됐어요 · '타이레놀' ${total}개 · 받은 항목: ${Object.keys(list[0]).slice(0, 12).join(', ')}` : '연결은 됐지만 결과가 없어요. 인증키 활용신청 상태를 확인해 주세요.';
+  } catch (e) { out.textContent = apiErrText(e); }
+}
+
 $('#deFindNedrug').addEventListener('click', e => {
   const n = $('#deName').value.trim();
   e.currentTarget.href = n ? nedrugURL(n) : 'https://nedrug.mfds.go.kr/';
@@ -1876,7 +2047,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v1.9';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.0';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -1975,6 +2146,12 @@ function renderSettings() {
     <button class="set-btn" data-s="drugsRestore">약품 샘플 다시 넣기<small>약품 ${state.drugs.length}개</small></button>
     <button class="set-btn" data-s="termsRestore">기본 단어 다시 넣기<small>단어 ${state.terms.length}개</small></button>
   </section>
+  <section class="set"><h3>약품 검색 서버</h3>
+    <p class="hint">약품정보의 [식약처에서 검색]이 쓰는 중계 서버 주소예요. 관리자에게 받은 주소를 넣어 주세요.${DRUG_API_URL ? ' 비워 두면 기본 서버를 써요.' : ''}</p>
+    <label class="fld">서버 주소<input id="apiUrl" inputmode="url" autocomplete="off" placeholder="${esc(DRUG_API_URL || 'https://○○○.workers.dev')}" value="${esc(settings.drugApi || '')}"></label>
+    <div class="row-btns" style="margin-top:6px"><button class="btn" data-s="apiCheck">연결 확인</button><button class="btn primary" data-s="apiSave">저장</button></div>
+    <p class="hint" id="apiCheckMsg" style="margin-top:8px"></p>
+  </section>
   <section class="set"><h3>백업</h3>
     <p class="hint">기록은 이 기기 안에만 저장돼요. 폰을 바꾸거나 브라우저 데이터를 지우면 사라지니 필요할 때 백업 파일로 옮기세요. 백업 파일은 잠겨 있지 않으니 보관에 주의하세요.</p>
     <button class="set-btn" data-s="export">백업 파일 저장</button>
@@ -2021,6 +2198,19 @@ $('#view-settings').addEventListener('click', async e => {
       const add = DEFAULT_TEMPLATES.filter(t => !names.has(t.name)).map(t => ({ ...clone(t), id: uid() }));
       if (!add.length) { toast('기본 서식이 모두 들어 있어요'); break; }
       settings.templates.push(...add); saveSettings(); renderSettings(); toast(`서식 ${add.length}개를 넣었어요`);
+      break;
+    }
+    case 'apiSave': {
+      const v = $('#apiUrl').value.trim();
+      if (v && !/^https:\/\//i.test(v)) { toast('주소는 https:// 로 시작해야 해요'); break; }
+      settings.drugApi = v; saveSettings(); toast('저장했어요');
+      break;
+    }
+    case 'apiCheck': {
+      const v = $('#apiUrl').value.trim();
+      if (v && !/^https:\/\//i.test(v)) { toast('주소는 https:// 로 시작해야 해요'); break; }
+      const prev = settings.drugApi; settings.drugApi = v || prev;
+      await apiCheck(); settings.drugApi = prev;
       break;
     }
     case 'drugsRestore': {
