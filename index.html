@@ -175,7 +175,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .ed-img img{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .ed-img button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#333;color:#fff;display:grid;place-items:center}
 .sheet-tools{display:flex;gap:6px;justify-content:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
-.tool{display:flex;align-items:center;gap:5px;padding:9px 11px;border-radius:10px;background:var(--surface);font-size:14px;font-weight:600}
+.tool{display:flex;align-items:center;gap:4px;padding:9px 9px;border-radius:10px;background:var(--surface);font-size:14px;font-weight:600}
 
 /* 팝업 */
 .backdrop{position:fixed;inset:0;background:rgba(15,20,25,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center}
@@ -233,6 +233,39 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(27,31,35,.9);color:#fff;
   padding:10px 16px;border-radius:99px;font-size:14px;z-index:100;max-width:90vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
 .toast.show{opacity:1}
+/* 약품정보 */
+.filters{display:flex;gap:6px;margin:4px 0 6px}
+.filters select{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:14px;background:var(--bg,#fff);color:var(--text)}
+.drug-item{display:grid;grid-template-columns:52px 1fr auto;column-gap:12px;align-items:center;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--line)}
+.drug-item .dthumb{grid-row:span 3}
+.drug-item b{font-size:16px;color:var(--accent)}
+.drug-item span{font-size:13.5px;color:var(--muted)}
+.drug-item em{font-style:normal;font-size:13px;color:var(--text)}
+.drug-item>b,.drug-item>span:not(.dthumb),.drug-item>em{grid-column:2;min-width:0}
+.drug-item .dthumb{grid-column:1}
+.drug-item small{grid-column:3;grid-row:1/span 3;font-size:12px;color:var(--muted);background:var(--surface);border-radius:99px;padding:2px 8px}
+.drug-item small:empty{display:none}
+.drug-item .dcls{display:none}
+.dthumb{width:52px;height:52px;border-radius:12px;background:var(--surface);display:grid;place-items:center;overflow:hidden}
+.dthumb img{width:100%;height:100%;object-fit:cover}
+.drug-head{display:none}
+.drug-link{color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.dv-top{display:flex;gap:14px;align-items:center}
+.dv-top .dthumb{width:72px;height:72px;border-radius:16px}
+.dv-name{font-size:20px;font-weight:700;color:var(--accent)}
+.dv-pron{font-size:13.5px;color:var(--accent);opacity:.85}
+.dv-rows{margin-top:12px;border-top:1px solid var(--line)}
+.dv-row{display:grid;grid-template-columns:84px 1fr;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.dv-row b{font-weight:500;color:var(--muted);font-size:13.5px}
+.dv-row div{white-space:pre-wrap;word-break:break-word}
+.dv-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dv-imgs img{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+.dv-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dv-links a{flex:1;min-width:140px;text-align:center;padding:10px;border-radius:10px;background:var(--surface);color:var(--accent);font-weight:600;font-size:14px;text-decoration:none}
+.de-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.de-imgs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.de-imgs .ed-img img{width:72px;height:72px}
+.sample-note{font-size:12.5px;color:var(--muted);background:var(--surface);border-radius:10px;padding:8px 10px;margin-top:10px}
 .term-head,.side-brand,.side-new,.desk-only,#sidePh{display:none}
 .term-item small:empty,.term-item i:empty{display:none}
 .pick i{font-style:normal;font-size:12.5px;color:var(--accent);opacity:.85}
@@ -265,6 +298,13 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   .term-item i:empty{display:block}
   .term-item small{justify-self:end}
   .term-item:hover{background:var(--surface)}
+  .drug-head{display:grid;grid-template-columns:52px 1.3fr 1.3fr 1.1fr 1.1fr 60px;column-gap:12px;font-size:12.5px;color:var(--muted);padding:10px 4px 8px;border-bottom:1px solid var(--line)}
+  .drug-item{grid-template-columns:52px 1.3fr 1.3fr 1.1fr 1.1fr 60px}
+  .drug-item .dthumb,.drug-item>b,.drug-item>span:not(.dthumb),.drug-item>em,.drug-item small{grid-row:auto;grid-column:auto}
+  .drug-item .dcls{display:block}
+  .drug-item small{justify-self:end}
+  .drug-item small:empty{display:block;visibility:hidden}
+  .drug-item:hover{background:var(--surface)}
   .desk-only{display:block}
   .toast{bottom:40px}
   kbd{font-family:inherit;font-size:12px;background:var(--card);color:var(--text);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px}
@@ -298,6 +338,18 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
       <div id="termList" class="term-list"></div>
       <p id="termEmpty" class="empty hidden">찾는 단어가 없어요.<br>아래 + 버튼으로 추가할 수 있어요.</p>
     </section>
+    <section id="view-drugs" class="hidden">
+      <div class="chips" id="drugSort">
+        <button class="chip" data-sort="freq">자주 쓰는 순</button>
+        <button class="chip" data-sort="abc">가나다 순</button>
+      </div>
+      <div class="filters">
+        <select id="fColor" aria-label="색으로 거르기"><option value="">색 전체</option></select>
+        <select id="fShape" aria-label="모양으로 거르기"><option value="">모양 전체</option></select>
+      </div>
+      <div id="drugList"></div>
+      <p id="drugEmpty" class="empty hidden"></p>
+    </section>
     <section id="view-settings" class="hidden"></section>
   </main>
 </div>
@@ -309,6 +361,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   <button class="side-new" id="sideNew" title="새 기록 (Alt+N)"><span data-i="plus"></span><span id="sideNewLabel">새 기록</span></button>
   <button class="tab on" data-tab="records"><span data-i="list"></span>기록</button>
   <button class="tab" data-tab="terms"><span data-i="book"></span>단어장</button>
+  <button class="tab" data-tab="drugs"><span data-i="pill"></span>약품정보</button>
   <button class="tab" data-tab="settings"><span data-i="gear"></span>설정</button>
 </nav>
 
@@ -336,6 +389,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   <div class="sheet-tools">
     <button class="tool" id="edTplBtn"><span data-i="tpl"></span>서식</button>
     <button class="tool" id="edTermBtn" title="단어 불러오기 (Ctrl+K)"><span data-i="book18"></span>단어</button>
+    <button class="tool" id="edDrugBtn" title="약품 불러오기"><span data-i="pill18"></span>약품</button>
     <button class="tool" id="edMemoBtn"><span data-i="note"></span>메모</button>
     <button class="tool" id="edPhotoBtn"><span data-i="img"></span>사진</button>
     <input type="file" id="edFile" accept="image/*" multiple hidden>
@@ -365,6 +419,64 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
     <div class="row-btns"><button class="btn" data-close>닫기</button></div>
   </div>
 </div>
+
+<!-- 약품 불러오기 -->
+<div id="drugPick" class="backdrop hidden">
+  <div class="dialog">
+    <h3>약품 불러오기</h3>
+    <label class="search" style="margin-top:10px"><span data-i="search"></span><input id="dpSearch" type="search" placeholder="약품명·성분·발음 검색 (초성 가능)" autocomplete="off"></label>
+    <div class="chips" id="dpSort">
+      <button class="chip" data-sort="freq">자주 쓰는 순</button>
+      <button class="chip" data-sort="abc">가나다 순</button>
+    </div>
+    <div class="pick-list" id="dpList"></div>
+    <div class="row-btns"><button class="btn" data-close>닫기</button></div>
+  </div>
+</div>
+
+<!-- 약품 정보 보기 -->
+<div id="drugView" class="backdrop hidden">
+  <div class="dialog">
+    <div id="dvBody"></div>
+    <div class="row-btns"><button class="btn" data-close>닫기</button><button class="btn primary" id="dvEdit">편집</button></div>
+  </div>
+</div>
+
+<!-- 약품 추가/편집 -->
+<div id="drugEdit" class="backdrop hidden">
+  <div class="dialog">
+    <h3 id="deTitle">약품 추가</h3>
+    <label class="fld">약품명 (상품명)<input id="deName" autocomplete="off" placeholder="예: 타이레놀정500mg"></label>
+    <label class="fld">성분명<input id="deIngr" autocomplete="off" placeholder="예: 아세트아미노펜 500mg"></label>
+    <label class="fld">한국어 발음<input id="dePron" autocomplete="off" placeholder="예: 타이레놀 / 아세트아미노펜"></label>
+    <label class="fld">분류 · 효능<input id="deCls" autocomplete="off" placeholder="예: 해열진통제"></label>
+    <div class="de-grid">
+      <label class="fld">함량 · 제형<input id="deStrength" autocomplete="off" placeholder="예: 500mg 정제"></label>
+      <label class="fld">투여 경로<input id="deRoute" autocomplete="off" list="routeList" placeholder="예: PO"></label>
+    </div>
+    <div class="fld" style="margin-bottom:0">생김새</div>
+    <div class="de-grid">
+      <label class="fld">색<input id="deColor" autocomplete="off" list="colorList" placeholder="예: 흰색"></label>
+      <label class="fld">모양<input id="deShape" autocomplete="off" list="shapeList" placeholder="예: 원형"></label>
+    </div>
+    <label class="fld">각인 글자 (앞 / 뒤)<input id="deImprint" autocomplete="off" autocapitalize="characters" placeholder="예: TYLENOL500"></label>
+    <div class="fld" style="margin-bottom:0">사진</div>
+    <div class="de-imgs" id="deImgs"></div>
+    <button class="tool" id="dePhotoBtn" type="button" style="margin-bottom:6px"><span data-i="img"></span>사진 추가</button>
+    <input type="file" id="deFile" accept="image/*" multiple hidden>
+    <label class="fld">주의사항<textarea id="deCaution" rows="2"></textarea></label>
+    <label class="fld">메모<textarea id="deMemo" rows="2"></textarea></label>
+    <label class="fld">약학정보원 링크 (선택)<input id="deLink" autocomplete="off" inputmode="url" placeholder="https://www.health.kr/drug/…"></label>
+    <div class="row-btns">
+      <button class="btn hidden" id="deDel" style="color:var(--danger)">삭제</button>
+      <button class="btn" data-close>취소</button>
+      <button class="btn primary" id="deSave">저장</button>
+    </div>
+  </div>
+</div>
+<datalist id="routeList"><option>PO</option><option>IV</option><option>IM</option><option>SC</option><option>SL</option><option>외용</option><option>흡입</option><option>점안</option></datalist>
+<datalist id="colorList"></datalist>
+<datalist id="shapeList"></datalist>
 
 <!-- 단어 뜻 보기 -->
 <div id="termView" class="backdrop hidden">
@@ -476,6 +588,8 @@ const I = {
   search: sv('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 18),
   list: sv('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 22),
   book: sv(BOOK, 22), book18: sv(BOOK, 18),
+  pill: sv('<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>', 22),
+  pill18: sv('<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>', 18),
   gear: sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 22),
   edit: sv('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', 16),
   copy: sv('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', 16),
@@ -612,11 +726,12 @@ function termMatches(t, query) {
 let db;
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('handover-memo', 1);
+    const r = indexedDB.open('handover-memo', 2);
     r.onupgradeneeded = () => {
       const d = r.result;
       if (!d.objectStoreNames.contains('records')) d.createObjectStore('records', { keyPath: 'id' });
       if (!d.objectStoreNames.contains('terms')) d.createObjectStore('terms', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('drugs')) d.createObjectStore('drugs', { keyPath: 'id' });
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -644,7 +759,7 @@ function requestPersist() { try { navigator.storage && navigator.storage.persist
 let settings = {
   pinHash: null, pinSalt: null, pinLen: 0, pinSetupDone: false,
   sqQ: null, sqHash: null, sqSalt: null,
-  templates: clone(DEFAULT_TEMPLATES), termSort: 'freq', termView: 'tap',
+  templates: clone(DEFAULT_TEMPLATES), termSort: 'freq', termView: 'tap', drugSort: 'abc',
 };
 try {
   const s = JSON.parse(localStorage.getItem('hm_settings') || '{}');
@@ -654,7 +769,7 @@ try {
 function saveSettings() { localStorage.setItem('hm_settings', JSON.stringify(settings)); }
 
 /* ───────── 상태 ───────── */
-const state = { records: [], terms: [], q: '', tq: '', pq: '' };
+const state = { records: [], terms: [], drugs: [], q: '', tq: '', pq: '', dq: '', dpq: '', fColor: '', fShape: '' };
 let tab = 'records';
 let recDirty = false;
 
@@ -677,6 +792,7 @@ function buildTermRegex() {
   termRe = new RegExp('(^|[^A-Za-z0-9])(' + pat + ')(?![A-Za-z0-9])', 'gi');
 }
 function computeCounts() {
+  computeDrugCounts();
   termCounts = new Map();
   if (!termRe) return;
   for (const r of state.records) for (const s of recordStrings(r)) {
@@ -695,6 +811,17 @@ function glossFor(key) {
   return t ? (t.ko || t.full || '') : '';
 }
 function renderText(text) {
+  if (settings.termView === 'off') return esc(text);
+  if (!drugRe) return renderTermText(text);
+  let out = '', last = 0, m;
+  drugRe.lastIndex = 0;
+  while ((m = drugRe.exec(text))) {
+    out += renderTermText(text.slice(last, m.index)) + `<span class="drug-link" role="button" data-drug="${esc(drugKeyMap.get(m[0].toLowerCase()) || '')}">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  return out + renderTermText(text.slice(last));
+}
+function renderTermText(text) {
   if (!termRe || settings.termView === 'off') return esc(text);
   let out = '', last = 0, m;
   termRe.lastIndex = 0;
@@ -708,6 +835,7 @@ function renderText(text) {
   return out + esc(text.slice(last));
 }
 function termsChanged() { buildTermRegex(); computeCounts(); renderTerms(); recDirty = true; }
+function drugsChanged() { buildDrugRegex(); computeCounts(); if (tab === 'drugs') renderDrugs(); recDirty = true; }
 
 /* ───────── 사진 ───────── */
 const urlCache = new Map();
@@ -737,26 +865,27 @@ async function compressImage(file) {
 /* ───────── 탭 ───────── */
 function setTab(t) {
   tab = t;
-  document.body.classList.remove('tab-records', 'tab-terms', 'tab-settings');
+  document.body.classList.remove('tab-records', 'tab-terms', 'tab-drugs', 'tab-settings');
   document.body.classList.add('tab-' + t);
   $('#sideNew').classList.toggle('hidden', t === 'settings');
-  $('#sideNewLabel').textContent = t === 'terms' ? '단어 추가' : '새 기록';
-  ['records', 'terms', 'settings'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== t));
+  $('#sideNewLabel').textContent = t === 'terms' ? '단어 추가' : t === 'drugs' ? '약품 추가' : '새 기록';
+  ['records', 'terms', 'drugs', 'settings'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== t));
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $('#fab').classList.toggle('hidden', t === 'settings');
   $('#searchWrap').classList.toggle('hidden', t === 'settings');
-  $('#title').textContent = { records: '인계 메모', terms: '의학용어 단어장', settings: '설정' }[t];
+  $('#title').textContent = { records: '인계 메모', terms: '의학용어 단어장', drugs: '약품정보', settings: '설정' }[t];
   const s = $('#search');
-  s.value = t === 'records' ? state.q : state.tq;
-  s.placeholder = t === 'records' ? '기록 검색' : '약어·발음·뜻 검색 (초성 가능)';
+  s.value = t === 'records' ? state.q : t === 'drugs' ? state.dq : state.tq;
+  s.placeholder = t === 'records' ? '기록 검색' : t === 'drugs' ? '약품명·성분·발음·각인 검색 (초성 가능)' : '약어·발음·뜻 검색 (초성 가능)';
   if (t === 'records' && recDirty) { recDirty = false; renderRecords(); }
   if (t === 'terms') renderTerms();
+  if (t === 'drugs') renderDrugs();
   if (t === 'settings') renderSettings();
   updateCount();
   window.scrollTo(0, 0);
 }
 function updateCount() {
-  $('#count').textContent = tab === 'records' ? `기록 ${state.records.length}개` : tab === 'terms' ? `단어 ${state.terms.length}개` : '';
+  $('#count').textContent = tab === 'records' ? `기록 ${state.records.length}개` : tab === 'terms' ? `단어 ${state.terms.length}개` : tab === 'drugs' ? `약품 ${state.drugs.length}개` : '';
 }
 $$('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 let searchTimer;
@@ -764,12 +893,13 @@ $('#search').addEventListener('input', e => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     if (tab === 'records') { state.q = e.target.value; renderRecords(); }
+    else if (tab === 'drugs') { state.dq = e.target.value; renderDrugs(); }
     else { state.tq = e.target.value; renderTerms(); }
   }, 150);
 });
 function newItem() {
   if (tab === 'settings') setTab('records');
-  if (tab === 'records') requestEditor(null, 'new'); else openTermEdit(null);
+  if (tab === 'records') requestEditor(null, 'new'); else if (tab === 'drugs') openDrugEdit(null); else openTermEdit(null);
 }
 $('#fab').addEventListener('click', newItem);
 $('#sideNew').addEventListener('click', newItem);
@@ -844,6 +974,8 @@ function cardEl(r) {
 $('#recList').addEventListener('click', async e => {
   const termEl = e.target.closest('.term');
   if (termEl) { showTerm(termEl.dataset.term); return; }
+  const drugEl = e.target.closest('.drug-link');
+  if (drugEl) { openDrugView(state.drugs.find(d => d.id === drugEl.dataset.drug)); return; }
   const t = e.target.closest('[data-act]'); if (!t) return;
   const card = t.closest('.card');
   const r = state.records.find(x => x.id === card.dataset.id); if (!r) return;
@@ -1068,6 +1200,295 @@ $('#vwPrev').addEventListener('click', e => { e.stopPropagation(); vw.i = (vw.i 
 $('#vwNext').addEventListener('click', e => { e.stopPropagation(); vw.i = (vw.i + 1) % vw.imgs.length; showVw(); });
 $('#viewer').addEventListener('click', e => { if (!e.target.closest('.vw-btn')) $('#viewer').classList.add('hidden'); });
 
+
+/* ───────── 약품정보 ───────── */
+const SAMPLE_DRUGS = [
+ {
+  "name": "타이레놀정500mg",
+  "ingr": "아세트아미노펜 500mg",
+  "pron": "타이레놀 / 아세트아미노펜",
+  "cls": "해열진통제",
+  "strength": "500mg 필름코팅정",
+  "route": "PO",
+  "color": "흰색",
+  "shape": "장방형",
+  "imprint": "TYLENOL500",
+  "caution": "아세트아미노펜 1일 최대 4,000mg",
+  "link": "https://www.health.kr/drug/2021082400002",
+  "memo": "샘플 · 약학정보원 기준(2026.12 확인). 병동에서 쓰는 약과 제조사·모양이 다를 수 있어요."
+ },
+ {
+  "name": "아스피린프로텍트정100mg",
+  "ingr": "아스피린 100mg",
+  "pron": "아스피린 프로텍트 / 아스피린",
+  "cls": "항혈소판제 (혈전 생성 억제)",
+  "strength": "100mg 장용 필름코팅정",
+  "route": "PO",
+  "color": "흰색",
+  "shape": "원형",
+  "imprint": "BAYER (한쪽 면)",
+  "caution": "알코올과 함께 먹으면 위장관 손상·출혈시간 연장 가능",
+  "link": "https://health.kr/drug/A11ABBBBB1375",
+  "memo": "샘플 · 약학정보원 기준(2026.12 확인). 병동에서 쓰는 약과 제조사·모양이 다를 수 있어요."
+ },
+ {
+  "name": "라식스정",
+  "ingr": "푸로세미드 40mg",
+  "pron": "라식스 / 푸로세미드",
+  "cls": "이뇨제 (Loop계)",
+  "strength": "40mg 정제",
+  "route": "PO",
+  "color": "흰색",
+  "shape": "원형",
+  "imprint": "",
+  "caution": "중증 저칼륨혈증·저나트륨혈증 환자 투여 금지 · 차광 보관",
+  "link": "https://health.kr/drug/A11A0740A0095",
+  "memo": "샘플 · 약학정보원 기준(2026.12 확인). 병동에서 쓰는 약과 제조사·모양이 다를 수 있어요."
+ },
+ {
+  "name": "노바스크정5mg",
+  "ingr": "암로디핀 5mg (암로디핀베실산염)",
+  "pron": "노바스크 / 암로디핀",
+  "cls": "고혈압·협심증 치료제 (칼슘채널 차단제)",
+  "strength": "5mg 정제",
+  "route": "PO",
+  "color": "흰색",
+  "shape": "팔각형",
+  "imprint": "",
+  "caution": "어지러울 수 있어 앉았다 일어날 때 천천히",
+  "link": "https://health.kr/drug/A11ABBBBB0949",
+  "memo": "샘플 · 약학정보원 기준(2026.12 확인). 병동에서 쓰는 약과 제조사·모양이 다를 수 있어요."
+ },
+ {
+  "name": "아리셉트정5mg",
+  "ingr": "도네페질염산염 5mg",
+  "pron": "아리셉트 / 도네페질",
+  "cls": "치매 치료제 (항콜린에스테라제)",
+  "strength": "5mg 필름코팅정",
+  "route": "PO",
+  "color": "흰색",
+  "shape": "원형",
+  "imprint": "",
+  "caution": "NSAID 투여 중이거나 소화성궤양 병력이 있으면 신중 투여",
+  "link": "https://health.kr/drug/A11ABBBBB0292",
+  "memo": "샘플 · 약학정보원 기준(2026.12 확인). 병동에서 쓰는 약과 제조사·모양이 다를 수 있어요."
+ },
+ {
+  "name": "마그밀정",
+  "ingr": "수산화마그네슘 500mg",
+  "pron": "마그밀 / 수산화마그네슘",
+  "cls": "제산제 · 변비약",
+  "strength": "500mg 정제",
+  "route": "PO",
+  "color": "흰색",
+  "shape": "원형",
+  "imprint": "",
+  "caution": "신장애 환자 투여 금지 · 우유·칼슘제제·테트라사이클린계와 함께 먹으면 약효 감소",
+  "link": "https://health.kr/drug/A11ABBBBB1168",
+  "memo": "샘플 · 약학정보원 기준(2026.12 확인). 병동에서 쓰는 약과 제조사·모양이 다를 수 있어요."
+ }
+];
+const COLORS = [
+  ['흰색', '#FFFFFF', ['흰', '백색', '하양']], ['노란색', '#F4D35E', ['노랑', '황색', '미황']], ['주황색', '#F29E4C', ['주황']],
+  ['분홍색', '#F4A6B8', ['분홍', '핑크', '담홍']], ['빨간색', '#E05252', ['빨강', '적색']], ['갈색', '#A0715A', ['갈']],
+  ['연두색', '#B5D99C', ['연두']], ['초록색', '#5FA36B', ['초록', '녹색']], ['청록색', '#4FB0AE', ['청록']],
+  ['파란색', '#5B8DEF', ['파랑', '청색']], ['남색', '#3E4C9B', ['남']], ['보라색', '#9B7BD4', ['보라', '자색']],
+  ['회색', '#A9B0B7', ['회']], ['검정색', '#333333', ['검정', '흑색']], ['투명', '#EAF4F8', ['투명']],
+];
+const SHAPES = ['원형', '타원형', '장방형', '캡슐', '팔각형', '육각형', '오각형', '사각형', '삼각형', '마름모형', '반원형', '기타'];
+function colorOf(c) {
+  const s = squash(c);
+  if (!s) return null;
+  for (const [name, hex, alias] of COLORS) if (s.includes(name) || alias.some(a => s.includes(a))) return { name, hex };
+  return null;
+}
+function shapeOf(sh) {
+  const s = squash(sh);
+  if (!s) return '';
+  if (s.includes('캡슐')) return '캡슐';
+  for (const n of SHAPES) if (s.includes(n.replace('형', ''))) return n;
+  return '기타';
+}
+function pillSVG(d, size = 40) {
+  const c = colorOf(d.color), fill = c ? c.hex : '#D9DEE2', stroke = 'rgba(0,0,0,.28)';
+  const sh = shapeOf(d.shape) || (c ? '원형' : '');
+  const poly = (n, r, rot = -90) => Array.from({ length: n }, (_, i) => { const a = (rot + 360 / n * i) * Math.PI / 180; return (20 + r * Math.cos(a)).toFixed(1) + ',' + (20 + r * Math.sin(a)).toFixed(1); }).join(' ');
+  let body;
+  switch (sh) {
+    case '원형': body = `<circle cx="20" cy="20" r="13" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '타원형': body = `<ellipse cx="20" cy="20" rx="16" ry="10" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '장방형': body = `<rect x="4" y="12" width="32" height="16" rx="8" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '캡슐': body = `<rect x="4" y="12" width="32" height="16" rx="8" fill="${fill}" stroke="${stroke}"/><path d="M20 12v16" stroke="${stroke}"/><path d="M12 12h8v16h-8a8 8 0 0 1 0-16z" fill="rgba(0,0,0,.12)"/>`; break;
+    case '팔각형': body = `<polygon points="${poly(8, 14, -67.5)}" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '육각형': body = `<polygon points="${poly(6, 14, 0)}" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '오각형': body = `<polygon points="${poly(5, 14)}" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '사각형': body = `<rect x="8" y="8" width="24" height="24" rx="4" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '삼각형': body = `<polygon points="${poly(3, 15)}" fill="${fill}" stroke="${stroke}" stroke-linejoin="round"/>`; break;
+    case '마름모형': body = `<polygon points="${poly(4, 15)}" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '반원형': body = `<path d="M6 24a14 14 0 0 1 28 0z" fill="${fill}" stroke="${stroke}"/>`; break;
+    case '기타': body = `<rect x="7" y="9" width="26" height="22" rx="8" fill="${fill}" stroke="${stroke}"/>`; break;
+    default: return I.pill;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true">${body}</svg>`;
+}
+function drugThumb(d) {
+  return `<span class="dthumb">${d.images && d.images.length ? `<img src="${imgURL(d.images[0])}" alt="">` : pillSVG(d)}</span>`;
+}
+const drugShort = name => String(name || '').replace(/\s*\(.*$/, '').replace(/(정|캡슐|연질캡슐|시럽|현탁액|주사|주|액|산|과립|패취|크림|연고|겔)?\s*[\d.,]+\s*(mg|g|ml|mcg|㎎|㎖|밀리그램|밀리그람|마이크로그램|%).*$/i, '').replace(/(정|캡슐|시럽|주사|주|액|산|과립|서방정|장용정)$/, '').trim();
+let drugRe = null, drugKeyMap = new Map(), drugCounts = new Map();
+function buildDrugRegex() {
+  drugKeyMap = new Map();
+  for (const d of state.drugs) {
+    for (const k of [d.name, drugShort(d.name)]) {
+      const key = (k || '').trim().toLowerCase();
+      if (key.length >= 2 && !drugKeyMap.has(key)) drugKeyMap.set(key, d.id);
+    }
+  }
+  const keys = [...drugKeyMap.keys()].sort((a, b) => b.length - a.length);
+  drugRe = keys.length ? new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi') : null;
+}
+function computeDrugCounts() {
+  drugCounts = new Map();
+  if (!drugRe) return;
+  for (const r of state.records) for (const s of recordStrings(r)) {
+    if (!s) continue;
+    drugRe.lastIndex = 0; let m;
+    while ((m = drugRe.exec(s))) { const id = drugKeyMap.get(m[0].toLowerCase()); if (id) drugCounts.set(id, (drugCounts.get(id) || 0) + 1); }
+  }
+}
+const drugCount = d => drugCounts.get(d.id) || 0;
+function drugMatches(d, query) {
+  const q = squash(query);
+  if (!q) return true;
+  return [d.name, d.ingr, d.pron, d.cls, d.imprint, d.memo].some(f => looseIncludes(squash(f), q));
+}
+function sortDrugList(list, by) {
+  const alpha = (a, b) => a.name.localeCompare(b.name, 'ko', { sensitivity: 'base' });
+  return [...list].sort(by === 'freq' ? (a, b) => (drugCount(b) - drugCount(a)) || alpha(a, b) : alpha);
+}
+function fillFilterOptions() {
+  const keep = (sel, v) => { sel.value = v; if (sel.value !== v) sel.value = ''; };
+  $('#fColor').innerHTML = '<option value="">색 전체</option>' + COLORS.map(([n]) => `<option>${n}</option>`).join('');
+  $('#fShape').innerHTML = '<option value="">모양 전체</option>' + SHAPES.map(n => `<option>${n}</option>`).join('');
+  keep($('#fColor'), state.fColor); keep($('#fShape'), state.fShape);
+  $('#colorList').innerHTML = COLORS.map(([n]) => `<option>${n}</option>`).join('');
+  $('#shapeList').innerHTML = SHAPES.map(n => `<option>${n}</option>`).join('');
+}
+function renderDrugs() {
+  $$('#drugSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === settings.drugSort));
+  let list = state.drugs.filter(d => drugMatches(d, state.dq));
+  if (state.fColor) list = list.filter(d => { const c = colorOf(d.color); return c && c.name === state.fColor; });
+  if (state.fShape) list = list.filter(d => shapeOf(d.shape) === state.fShape);
+  list = sortDrugList(list, settings.drugSort);
+  $('#drugList').innerHTML = (list.length ? '<div class="drug-head"><span></span><span>약품명</span><span>성분 · 함량</span><span>분류</span><span>생김새</span><span style="text-align:right">사용</span></div>' : '') +
+    list.map(d => {
+      const n = drugCount(d);
+      const look = [d.color, d.shape, d.imprint && `"${d.imprint}"`].filter(Boolean).join(' · ');
+      return `<button class="drug-item" data-id="${esc(d.id)}">${drugThumb(d)}<b>${esc(d.name)}</b><span>${esc([d.ingr, d.strength].filter(Boolean).join(' · '))}</span><span class="dcls">${esc(d.cls)}</span><em>${esc(look)}</em><small>${n ? n + '회' : ''}</small></button>`;
+    }).join('');
+  const empty = $('#drugEmpty');
+  empty.classList.toggle('hidden', list.length > 0);
+  empty.innerHTML = state.drugs.length ? '조건에 맞는 약품이 없어요.' : '아직 약품이 없어요.<br>아래 + 버튼으로 병동에서 쓰는 약을 추가해 보세요.';
+  updateCount();
+}
+$('#drugSort').addEventListener('click', e => { const c = e.target.closest('[data-sort]'); if (!c) return; settings.drugSort = c.dataset.sort; saveSettings(); renderDrugs(); });
+$('#fColor').addEventListener('change', e => { state.fColor = e.target.value; renderDrugs(); });
+$('#fShape').addEventListener('change', e => { state.fShape = e.target.value; renderDrugs(); });
+$('#drugList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openDrugView(state.drugs.find(d => d.id === b.dataset.id)); });
+
+const nedrugURL = name => 'https://nedrug.mfds.go.kr/searchDrug?sort=&sortOrder=false&searchYn=true&page=1&searchDivision=detail&itemName=' + encodeURIComponent(drugShort(name) || name);
+let dvCur = null;
+function openDrugView(d) {
+  if (!d) return;
+  dvCur = d;
+  const rows = [['성분', d.ingr], ['분류·효능', d.cls], ['함량·제형', d.strength], ['투여 경로', d.route],
+    ['색', d.color], ['모양', d.shape], ['각인', d.imprint], ['주의사항', d.caution], ['메모', d.memo]].filter(([, v]) => (v || '').trim());
+  $('#dvBody').innerHTML =
+    `<div class="dv-top">${drugThumb(d)}<div><div class="dv-name">${esc(d.name)}</div>${d.pron ? `<div class="dv-pron">${esc(d.pron)}</div>` : ''}</div></div>` +
+    `<div class="dv-rows">${rows.map(([k, v]) => `<div class="dv-row"><b>${k}</b><div>${esc(v)}</div></div>`).join('')}</div>` +
+    (d.images && d.images.length ? `<div class="dv-imgs">${d.images.map((im, i) => `<img src="${imgURL(im)}" data-idx="${i}" alt="약품 사진 ${i + 1}">`).join('')}</div>` : '') +
+    `<div class="dv-links"><a href="${esc(nedrugURL(d.name))}" target="_blank" rel="noopener">의약품안전나라에서 찾기</a>` +
+    (d.link ? `<a href="${esc(d.link)}" target="_blank" rel="noopener">약학정보원에서 보기</a>` : '') + '</div>' +
+    '<p class="hint" style="margin-top:10px">인터넷이 연결되어 있을 때 열려요. 정확한 내용은 공식 정보와 처방을 확인해 주세요.</p>';
+  openModal('#drugView');
+}
+$('#dvBody').addEventListener('click', e => { const img = e.target.closest('img[data-idx]'); if (img && dvCur) openViewer(dvCur.images, +img.dataset.idx); });
+$('#dvEdit').addEventListener('click', () => { closeModal('#drugView'); openDrugEdit(dvCur); });
+
+let deCur = null, deImages = [];
+const DE_FIELDS = { name: '#deName', ingr: '#deIngr', pron: '#dePron', cls: '#deCls', strength: '#deStrength', route: '#deRoute', color: '#deColor', shape: '#deShape', imprint: '#deImprint', caution: '#deCaution', memo: '#deMemo', link: '#deLink' };
+function openDrugEdit(d) {
+  deCur = d || null;
+  deImages = d && d.images ? [...d.images] : [];
+  $('#deTitle').textContent = d ? '약품 편집' : '약품 추가';
+  for (const [k, sel] of Object.entries(DE_FIELDS)) $(sel).value = d ? d[k] || '' : (k === 'name' && tab === 'drugs' ? state.dq.trim() : '');
+  $('#deDel').classList.toggle('hidden', !d);
+  renderDeImgs();
+  openModal('#drugEdit');
+  $('#drugEdit .dialog').scrollTop = 0;
+  if (!d) setTimeout(() => $('#deName').focus(), 60);
+}
+function renderDeImgs() {
+  $('#deImgs').innerHTML = deImages.map((im, i) => `<div class="ed-img"><img src="${imgURL(im)}" alt="약품 사진 ${i + 1}"><button data-rm="${i}" aria-label="사진 빼기">${I.x16}</button></div>`).join('');
+}
+$('#deImgs').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { deImages.splice(+b.dataset.rm, 1); renderDeImgs(); } });
+$('#dePhotoBtn').addEventListener('click', () => { suppressLockUntil = Date.now() + 180000; $('#deFile').click(); });
+$('#deFile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) { try { deImages.push(await compressImage(f)); } catch (err) { toast('사진을 불러오지 못했어요'); } }
+  renderDeImgs(); suppressLockUntil = 0;
+});
+$('#deSave').addEventListener('click', async () => {
+  const v = {};
+  for (const [k, sel] of Object.entries(DE_FIELDS)) v[k] = $(sel).value.trim();
+  if (!v.name) { toast('약품명을 입력해 주세요'); return; }
+  if (v.link && !/^https?:\/\//i.test(v.link)) { toast('링크는 https:// 로 시작해야 해요'); return; }
+  const dup = state.drugs.find(d => d.name.toLowerCase() === v.name.toLowerCase() && (!deCur || d.id !== deCur.id));
+  if (dup && !(await ask(`'${dup.name}'은(는) 이미 있어요. 그래도 저장할까요?`, '저장'))) return;
+  const item = { ...(deCur || {}), ...v, id: deCur ? deCur.id : uid(), images: deImages, updatedAt: Date.now() };
+  try { await dbPut('drugs', item); } catch (err) { toast('저장하지 못했어요. 저장공간을 확인해 주세요'); return; }
+  const i = state.drugs.findIndex(d => d.id === item.id);
+  if (i >= 0) state.drugs[i] = item; else state.drugs.push(item);
+  closeModal('#drugEdit'); drugsChanged(); toast('저장했어요'); requestPersist();
+});
+$('#deDel').addEventListener('click', async () => {
+  if (!deCur || !(await ask(`'${deCur.name}'을(를) 약품정보에서 삭제할까요?`, '삭제', true))) return;
+  await dbDel('drugs', deCur.id); releaseImgs(deCur);
+  state.drugs = state.drugs.filter(d => d.id !== deCur.id);
+  closeModal('#drugEdit'); drugsChanged(); toast('삭제했어요');
+});
+
+/* 작성 화면: 약품 넣기 */
+let dpSort = settings.drugSort;
+$('#edDrugBtn').addEventListener('click', () => {
+  state.dpq = ''; $('#dpSearch').value = ''; dpSort = settings.drugSort;
+  renderDrugPick(); openModal('#drugPick');
+  if (isDesk()) $('#dpSearch').focus();
+});
+function renderDrugPick() {
+  $$('#dpSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === dpSort));
+  const list = sortDrugList(state.drugs.filter(d => drugMatches(d, state.dpq)), dpSort);
+  $('#dpList').innerHTML = list.map(d =>
+    `<button class="pick" data-drug="${esc(d.id)}" style="align-items:center">${drugThumb(d).replace('class="dthumb"', 'class="dthumb" style="width:36px;height:36px;border-radius:9px"')}<b style="min-width:0">${esc(d.name)}</b><span>${esc(d.ingr)}</span>${drugCount(d) ? `<small>${drugCount(d)}회</small>` : ''}</button>`).join('') ||
+    `<p class="hint" style="padding:12px 4px">${state.drugs.length ? '찾는 약품이 없어요.' : '약품정보 탭에서 약품을 먼저 추가해 주세요.'}</p>`;
+}
+$('#dpSearch').addEventListener('input', e => { state.dpq = e.target.value; renderDrugPick(); });
+$('#dpSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const f = $('#dpList .pick'); if (f) f.click(); } });
+$('#dpSort').addEventListener('click', e => { const c = e.target.closest('[data-sort]'); if (c) { dpSort = c.dataset.sort; renderDrugPick(); } });
+$('#dpList').addEventListener('click', e => {
+  const b = e.target.closest('[data-drug]'); if (!b) return;
+  const d = state.drugs.find(x => x.id === b.dataset.drug);
+  closeModal('#drugPick');
+  if (d) insertWord(d.name);
+});
+async function addSampleDrugs() {
+  const names = new Set(state.drugs.map(d => d.name));
+  const add = SAMPLE_DRUGS.filter(d => !names.has(d.name)).map(d => ({ ...d, id: uid(), images: [], sample: true, updatedAt: Date.now() }));
+  if (add.length) { await dbPutMany('drugs', add); state.drugs.push(...add); }
+  return add.length;
+}
+fillFilterOptions();
+
 /* ───────── 단어장 ───────── */
 function renderTerms() {
   $$('#termSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === settings.termSort));
@@ -1193,7 +1614,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v1.6';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v1.7';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -1289,6 +1710,7 @@ function renderSettings() {
       <button data-tv="inline" class="${tv === 'inline' ? 'on' : ''}">옆에 표시</button>
     </div>
     <p class="hint">${tv === 'off' ? '약어를 표시하지 않아요.' : tv === 'tap' ? '약어에 밑줄이 생기고, 누르면 뜻이 떠요.' : 'NPO(금식)처럼 약어 옆에 뜻을 함께 보여 줘요.'}</p>
+    <button class="set-btn" data-s="drugsRestore">약품 샘플 다시 넣기<small>약품 ${state.drugs.length}개</small></button>
     <button class="set-btn" data-s="termsRestore">기본 단어 다시 넣기<small>단어 ${state.terms.length}개</small></button>
   </section>
   <section class="set"><h3>백업</h3>
@@ -1339,6 +1761,12 @@ $('#view-settings').addEventListener('click', async e => {
       settings.templates.push(...add); saveSettings(); renderSettings(); toast(`서식 ${add.length}개를 넣었어요`);
       break;
     }
+    case 'drugsRestore': {
+      const n = await addSampleDrugs();
+      if (!n) { toast('샘플 약품이 모두 들어 있어요'); break; }
+      drugsChanged(); renderSettings(); toast(`약품 ${n}개를 넣었어요`);
+      break;
+    }
     case 'termsRestore': {
       const have = new Set(state.terms.map(t => t.term.toLowerCase() + '|' + (t.full || '').toLowerCase()));
       const add = DEFAULT_TERMS.filter(([t, f]) => !have.has(t.toLowerCase() + '|' + f.toLowerCase())).map(([term, full, ko]) => ({ id: uid(), term, pron: DEFAULT_PRON[term] || '', full, ko }));
@@ -1367,7 +1795,7 @@ async function fullReset(skipAsk) {
   if (!skipAsk && !(await ask('앱을 처음 설치한 상태로 되돌릴까요?\n모든 기록·사진, 직접 추가한 단어, 서식, PIN과 보안 질문이 지워져요. 되돌릴 수 없어요.', '전체 초기화', true))) return;
   try { if (db) db.close(); } catch (e) {}
   await new Promise(r => { try { const q = indexedDB.deleteDatabase('handover-memo'); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch (e) { r(); } });
-  localStorage.removeItem('hm_settings'); localStorage.removeItem('hm_seeded'); localStorage.removeItem('hm_theme');
+  localStorage.removeItem('hm_settings'); localStorage.removeItem('hm_seeded'); localStorage.removeItem('hm_drugs_seeded'); localStorage.removeItem('hm_theme');
   location.reload();
 }
 async function wipeRecords() {
@@ -1378,10 +1806,10 @@ async function wipeRecords() {
 const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 async function exportBackup() {
   toast('백업 파일을 만드는 중…');
-  const out = { app: 'handover-memo', version: 2, exportedAt: Date.now(), templates: settings.templates, terms: state.terms, records: [] };
-  for (const r of state.records) {
-    out.records.push({ ...r, images: await Promise.all(r.images.map(async im => ({ id: im.id, w: im.w, h: im.h, data: await blobToDataURL(im.blob) }))) });
-  }
+  const out = { app: 'handover-memo', version: 3, exportedAt: Date.now(), templates: settings.templates, terms: state.terms, records: [], drugs: [] };
+  const imgsOut = imgs => Promise.all((imgs || []).map(async im => ({ id: im.id, w: im.w, h: im.h, data: await blobToDataURL(im.blob) })));
+  for (const r of state.records) out.records.push({ ...r, images: await imgsOut(r.images) });
+  for (const d of state.drugs) out.drugs.push({ ...d, images: await imgsOut(d.images) });
   const d = new Date();
   const name = `인계메모_백업_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.json`;
   const url = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
@@ -1395,10 +1823,12 @@ async function importBackup(file) {
   const haveR = new Set(state.records.map(r => r.id)), haveT = new Set(state.terms.map(t => t.id));
   const newR = (data.records || []).filter(r => r && r.id && !haveR.has(r.id));
   const newT = (data.terms || []).filter(t => t && t.id && t.term && !haveT.has(t.id));
+  const haveD = new Set(state.drugs.map(d => d.id));
+  const newD = (data.drugs || []).filter(d => d && d.id && d.name && !haveD.has(d.id));
   const tplNames = new Set(settings.templates.map(t => t.name));
   const newTpl = (Array.isArray(data.templates) ? data.templates : []).filter(t => t && t.name && Array.isArray(t.fields) && !tplNames.has(t.name));
-  if (!newR.length && !newT.length && !newTpl.length) { toast('새로 추가할 내용이 없어요'); return; }
-  if (!(await ask(`기록 ${newR.length}개, 단어 ${newT.length}개, 서식 ${newTpl.length}개를 추가할까요?\n이미 있는 것은 건너뛰어요.`, '추가'))) return;
+  if (!newR.length && !newT.length && !newTpl.length && !newD.length) { toast('새로 추가할 내용이 없어요'); return; }
+  if (!(await ask(`기록 ${newR.length}개, 단어 ${newT.length}개, 약품 ${newD.length}개, 서식 ${newTpl.length}개를 추가할까요?\n이미 있는 것은 건너뛰어요.`, '추가'))) return;
   try {
     const recs = [];
     for (const r of newR) {
@@ -1407,6 +1837,14 @@ async function importBackup(file) {
       recs.push(normRecord({ id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt || null, blocks: r.blocks, text: r.text, images }));
     }
     const terms = newT.map(t => ({ id: t.id, term: t.term, pron: t.pron || '', full: t.full || '', ko: t.ko || '' }));
+    const drugs = [];
+    for (const d of newD) {
+      const images = [];
+      for (const im of d.images || []) images.push({ id: im.id || uid(), w: im.w, h: im.h, blob: await (await fetch(im.data)).blob() });
+      drugs.push({ ...d, images });
+    }
+    if (drugs.length) await dbPutMany('drugs', drugs);
+    state.drugs.push(...drugs); buildDrugRegex();
     if (recs.length) await dbPutMany('records', recs);
     if (terms.length) await dbPutMany('terms', terms);
     if (newTpl.length) { settings.templates.push(...newTpl.map(t => ({ id: uid(), name: t.name, fields: t.fields.map(String) }))); saveSettings(); }
@@ -1648,7 +2086,10 @@ document.addEventListener('keydown', e => {
       await dbPutMany('terms', DEFAULT_TERMS.map(([term, full, ko]) => ({ id: uid(), term, pron: DEFAULT_PRON[term] || '', full, ko })));
       localStorage.setItem('hm_seeded', '1');
     }
-    const [recs, terms] = await Promise.all([dbAll('records'), dbAll('terms')]);
+    const [recs, terms, drugs] = await Promise.all([dbAll('records'), dbAll('terms'), dbAll('drugs')]);
+    state.drugs = drugs;
+    if (!localStorage.getItem('hm_drugs_seeded')) { await addSampleDrugs(); localStorage.setItem('hm_drugs_seeded', '1'); }
+    buildDrugRegex();
     // 이전 버전 단어장: 기본 단어에 한국어 발음 채우기 (직접 추가한 단어는 그대로)
     const needPron = terms.filter(t => t.pron == null);
     if (needPron.length) {
