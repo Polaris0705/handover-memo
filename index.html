@@ -1776,7 +1776,7 @@ $('#pasteApply').addEventListener('click', () => {
 
 /* ───────── 식약처 약품 검색 (중계 서버 경유) ───────── */
 // 중계 서버 주소를 여기에 넣어 두면 모든 사용자가 따로 설정하지 않아도 돼요. (설정 화면에서 바꿀 수도 있음)
-const DRUG_API_URL = '';
+const DRUG_API_URL = 'https://handover-drug.amilia0705.workers.dev';
 const apiBase = () => String(settings.drugApi || DRUG_API_URL || '').trim().replace(/\/+$/, '');
 const gv = (o, ...ks) => {
   if (!o) return '';
@@ -2047,7 +2047,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.0';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.1';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
