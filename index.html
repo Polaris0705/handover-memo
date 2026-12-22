@@ -105,10 +105,11 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
 .chip.on{background:var(--accent);color:var(--on-accent);font-weight:600}
 .term-list{display:flex;flex-direction:column}
 .term-item{display:grid;grid-template-columns:minmax(72px,auto) 1fr auto;column-gap:14px;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line);align-items:center}
-.term-item b{font-size:16px;color:var(--accent);grid-row:span 2}
-.term-item span{font-size:14px;color:var(--muted)}
+.term-item b{font-size:16px;color:var(--accent);grid-row:span 3}
+.term-item i{font-style:normal;font-size:13px;color:var(--accent);opacity:.85;grid-column:2}
+.term-item span{font-size:14px;color:var(--muted);grid-column:2}
 .term-item em{font-style:normal;font-size:15px;grid-column:2}
-.term-item small{grid-column:3;grid-row:1/span 2;font-size:12px;color:var(--muted);background:var(--surface);border-radius:99px;padding:2px 8px}
+.term-item small{grid-column:3;grid-row:1/span 3;font-size:12px;color:var(--muted);background:var(--surface);border-radius:99px;padding:2px 8px}
 
 /* 설정 */
 .set{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:12px 0}
@@ -233,7 +234,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   padding:10px 16px;border-radius:99px;font-size:14px;z-index:100;max-width:90vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
 .toast.show{opacity:1}
 .term-head,.side-brand,.side-new,.desk-only,#sidePh{display:none}
-.term-item small:empty{display:none}
+.term-item small:empty,.term-item i:empty{display:none}
+.pick i{font-style:normal;font-size:12.5px;color:var(--accent);opacity:.85}
+.tv-pron{color:var(--accent);font-size:14px;margin-top:2px}
 
 /* ───── PC 화면 (넓은 화면) ───── */
 @media (min-width:1000px){
@@ -257,8 +260,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   body:not(.tab-records) #editor,body:not(.tab-records) #sidePh{display:none!important}
   .card.editing{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-weak)}
   .term-head{display:grid;font-size:12.5px;color:var(--muted);padding:10px 4px 8px;border-bottom:1px solid var(--line);column-gap:14px}
-  .term-item,.term-head{grid-template-columns:150px 1.3fr 1fr 64px}
-  .term-item b,.term-item span,.term-item em,.term-item small{grid-row:auto;grid-column:auto}
+  .term-item,.term-head{grid-template-columns:130px 1.1fr 1.3fr 1fr 60px}
+  .term-item b,.term-item i,.term-item span,.term-item em,.term-item small{grid-row:auto;grid-column:auto}
+  .term-item i:empty{display:block}
   .term-item small{justify-self:end}
   .term-item:hover{background:var(--surface)}
   .desk-only{display:block}
@@ -352,7 +356,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 <div id="termPick" class="backdrop hidden">
   <div class="dialog">
     <h3>단어 불러오기</h3>
-    <label class="search" style="margin-top:10px"><span data-i="search"></span><input id="pickSearch" type="search" placeholder="약어·뜻 검색" autocomplete="off"></label>
+    <label class="search" style="margin-top:10px"><span data-i="search"></span><input id="pickSearch" type="search" placeholder="약어·발음·뜻 검색 (초성 가능)" autocomplete="off"></label>
     <div class="chips" id="pickSort">
       <button class="chip" data-sort="freq">자주 쓰는 순</button>
       <button class="chip" data-sort="abc">가나다·ABC 순</button>
@@ -375,6 +379,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   <div class="dialog">
     <h3 id="teTitle">단어 추가</h3>
     <label class="fld">약어 / 용어<input id="teTerm" autocomplete="off" autocapitalize="off" placeholder="예: NPO"></label>
+    <label class="fld">한국어 발음<input id="tePron" autocomplete="off" placeholder="예: 엔피오 / 낫싱 바이 마우스"></label>
     <label class="fld">영문 풀이<input id="teFull" autocomplete="off" placeholder="예: Nothing by mouth"></label>
     <label class="fld">한글 뜻<input id="teKo" autocomplete="off" placeholder="예: 금식"></label>
     <div class="row-btns">
@@ -496,6 +501,7 @@ const DEFAULT_TEMPLATES = [
 ];
 const SQ_LIST = ['처음 근무한 병동은?', '어릴 때 살던 동네 이름은?', '처음 키운 반려동물 이름은?', '가장 기억에 남는 선생님 성함은?', '출신 초등학교 이름은?'];
 
+const DEFAULT_PRON = {"NPO": "엔피오 / 낫싱 바이 마우스", "PRN": "피알엔 / 프로 레 나타", "STAT": "스탯 / 스타팀", "qd": "큐디 / 원스 어 데이", "bid": "비아이디 / 트와이스 어 데이", "tid": "티아이디 / 쓰리 타임스 어 데이", "qid": "큐아이디 / 포 타임스 어 데이", "hs": "에이치에스 / 호라 솜니", "ac": "에이씨 / 비포 밀", "pc": "피씨 / 애프터 밀", "PO": "피오 / 퍼 오스", "IV": "아이브이 / 인트라비너스", "IM": "아이엠 / 인트라머스큘러", "SC": "에스씨 / 서브큐테이니어스", "SL": "에스엘 / 서브링구얼", "V/S": "브이에스 / 바이탈 사인", "BP": "비피 / 블러드 프레셔", "HR": "에이치알 / 하트 레이트", "PR": "피알 / 펄스 레이트", "RR": "알알 / 레스피레이토리 레이트", "BT": "비티 / 바디 템퍼러처", "SpO2": "에스피오투 / 새츄레이션", "BST": "비에스티 / 블러드 슈가 테스트", "I/O": "아이오 / 인테이크 앤 아웃풋", "NRS": "엔알에스 / 뉴메릭 레이팅 스케일", "GCS": "지씨에스 / 글라스고 코마 스케일", "LOC": "엘오씨 / 레벨 오브 컨셔스니스", "MMT": "엠엠티 / 매뉴얼 머슬 테스트", "CBC": "씨비씨 / 컴플리트 블러드 카운트", "ABGA": "에이비지에이 / 아테리얼 블러드 가스", "WBC": "더블유비씨 / 화이트 블러드 셀", "Hb": "에이치비 / 헤모글로빈", "Hct": "에이치씨티 / 헤마토크릿", "PLT": "피엘티 / 플레이틀렛", "CRP": "씨알피 / 씨 리액티브 프로틴", "BUN": "비유엔 / 블러드 유리아 나이트로젠", "Cr": "씨알 / 크레아티닌", "Na": "엔에이 / 소디움", "Cl": "씨엘 / 클로라이드", "PT": "피티 / 프로트롬빈 타임 / 피지컬 테라피", "INR": "아이엔알 / 인터내셔널 노멀라이즈드 레이쇼", "aPTT": "에이피티티 / 액티베이티드 파셜 트롬보플라스틴 타임", "U/A": "유에이 / 유리널리시스", "ECG": "이씨지 / 일렉트로카디오그램", "EKG": "이케이지 / 일렉트로카디오그램", "CXR": "씨엑스알 / 체스트 엑스레이", "CT": "씨티 / 컴퓨티드 토모그래피", "MRI": "엠알아이 / 마그네틱 레조넌스 이미징", "Echo": "에코 / 에코카디오그래피", "Foley": "폴리 / 폴리 카테터", "L-tube": "엘튜브 / 레빈 튜브", "NG tube": "엔지 튜브 / 네이조개스트릭 튜브", "C-line": "씨라인 / 센트럴 라인", "PICC": "픽 / 피아이씨씨", "A-line": "에이라인 / 아테리얼 라인", "JP drain": "제이피 드레인 / 잭슨 프랫 드레인", "Hemovac": "헤모박", "PCA": "피씨에이 / 페이션트 컨트롤드 아날제시아", "O2": "오투 / 옥시젠", "NC": "엔씨 / 나잘 캐뉼라", "ADL": "에이디엘 / 액티비티즈 오브 데일리 리빙", "ROM": "롬 / 레인지 오브 모션", "ABR": "에이비알 / 앱솔루트 베드 레스트", "BR": "비알 / 베드 레스트", "AMB": "에이엠비 / 앰뷸레이션", "W/C": "더블유씨 / 휠체어", "DNR": "디엔알 / 두 낫 리서시테이트", "CPR": "씨피알 / 카디오펄머너리 리서시테이션", "Op": "오피 / 오퍼레이션", "POD": "피오디 / 포스트오퍼레이티브 데이", "pre-op": "프리옵 / 프리오퍼레이티브", "post-op": "포스트옵 / 포스트오퍼레이티브", "s/p": "에스피 / 스테이터스 포스트", "Hx": "에이치엑스 / 히스토리", "Dx": "디엑스 / 다이애그노시스", "Tx": "티엑스 / 트리트먼트", "Sx": "에스엑스 / 심텀", "R/O": "알오 / 룰 아웃", "c/o": "씨오 / 컴플레인 오브", "f/u": "에프유 / 팔로업", "w/u": "더블유유 / 워크업", "N/V": "엔브이 / 너시아 앤 보미팅", "SOB": "에스오비 / 숏니스 오브 브레스", "Abd": "에이비디 / 앱도먼", "Lt": "엘티 / 레프트", "Rt": "알티 / 라이트", "DM": "디엠 / 다이아비티스 멜리투스", "HTN": "에이치티엔 / 하이퍼텐션", "CVA": "씨브이에이 / 세레브로배스큘러 액시던트", "MI": "엠아이 / 마이오카디얼 인팍션", "CHF": "씨에이치에프 / 컨제스티브 하트 페일리어", "COPD": "씨오피디 / 크로닉 옵스트럭티브 펄머너리 디지즈", "AKI": "에이케이아이 / 어큐트 키드니 인저리", "CKD": "씨케이디 / 크로닉 키드니 디지즈", "UTI": "유티아이 / 유리너리 트랙트 인펙션", "Fx": "에프엑스 / 프랙처", "NS": "엔에스 / 노멀 셀라인", "H/S": "에이치에스 / 하프 셀라인", "D5W": "디파이브더블유 / 덱스트로즈 워터", "KCl": "케이씨엘 / 포타슘 클로라이드", "TPN": "티피엔 / 토탈 페어런터럴 뉴트리션", "EBL": "이비엘 / 에스티메이티드 블러드 로스", "ICU": "아이씨유 / 인텐시브 케어 유닛", "ER": "이알 / 이머전시 룸", "OR": "오알 / 오퍼레이팅 룸", "Adm": "에이디엠 / 어드미션", "D/C": "디씨 / 디스차지 / 디스컨티뉴", "T/F": "티에프 / 트랜스퍼", "ABx": "에이비엑스 / 안티바이오틱스", "Pt": "피티 / 페이션트"};
 const DEFAULT_TERMS = [
   ['NPO','Nothing by mouth (nil per os)','금식'],['PRN','As needed (pro re nata)','필요시'],['STAT','Immediately','즉시'],
   ['qd','Once a day','하루 1회'],['bid','Twice a day','하루 2회'],['tid','Three times a day','하루 3회'],['qid','Four times a day','하루 4회'],
@@ -578,6 +584,29 @@ $$('.backdrop').forEach(b => b.addEventListener('click', e => {
 const deskMQ = matchMedia('(min-width:1000px)');
 const isDesk = () => deskMQ.matches;
 deskMQ.addEventListener && deskMQ.addEventListener('change', () => document.body.classList.toggle('noscroll', !!ed && !isDesk()));
+
+/* ───────── 단어 검색 (띄어쓰기 무시 · 초성 검색) ───────── */
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const squash = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+const choOf = ch => { const c = ch.charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 ? CHO[Math.floor((c - 0xAC00) / 588)] : ch; };
+const isCho = ch => CHO.includes(ch);
+function looseIncludes(field, q) {
+  // q의 글자가 field와 같거나, q의 초성이 field 글자의 초성과 같으면 일치
+  outer: for (let i = 0; i + q.length <= field.length; i++) {
+    for (let j = 0; j < q.length; j++) {
+      const a = field[i + j], b = q[j];
+      if (a === b || (isCho(b) && choOf(a) === b)) continue;
+      continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+function termMatches(t, query) {
+  const q = squash(query);
+  if (!q) return true;
+  return [t.term, t.pron, t.full, t.ko].some(f => looseIncludes(squash(f), q));
+}
 
 /* ───────── 저장소 (IndexedDB) ───────── */
 let db;
@@ -719,7 +748,7 @@ function setTab(t) {
   $('#title').textContent = { records: '인계 메모', terms: '의학용어 단어장', settings: '설정' }[t];
   const s = $('#search');
   s.value = t === 'records' ? state.q : state.tq;
-  s.placeholder = t === 'records' ? '기록 검색' : '약어·뜻 검색';
+  s.placeholder = t === 'records' ? '기록 검색' : '약어·발음·뜻 검색 (초성 가능)';
   if (t === 'records' && recDirty) { recDirty = false; renderRecords(); }
   if (t === 'terms') renderTerms();
   if (t === 'settings') renderSettings();
@@ -984,9 +1013,9 @@ $('#edTermBtn').addEventListener('click', () => {
 function renderPick() {
   $$('#pickSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === pickSort));
   const q = state.pq.trim().toLowerCase();
-  const list = sortTermList(q ? state.terms.filter(t => [t.term, t.full, t.ko].some(s => (s || '').toLowerCase().includes(q))) : state.terms, pickSort);
+  const list = sortTermList(q ? state.terms.filter(t => termMatches(t, q)) : state.terms, pickSort);
   $('#pickList').innerHTML = list.map(t =>
-    `<button class="pick" data-term="${esc(t.term)}"><b>${esc(t.term)}</b><span>${esc(t.ko || t.full)}</span>${termCount(t) ? `<small>${termCount(t)}회</small>` : ''}</button>`).join('') ||
+    `<button class="pick" data-term="${esc(t.term)}"><b>${esc(t.term)}</b><span>${esc(t.ko || t.full)}${t.pron ? ` <i>${esc(t.pron)}</i>` : ''}</span>${termCount(t) ? `<small>${termCount(t)}회</small>` : ''}</button>`).join('') ||
     '<p class="hint" style="padding:12px 4px">찾는 단어가 없어요.</p>';
 }
 $('#pickSearch').addEventListener('input', e => { state.pq = e.target.value; renderPick(); });
@@ -1043,10 +1072,10 @@ $('#viewer').addEventListener('click', e => { if (!e.target.closest('.vw-btn')) 
 function renderTerms() {
   $$('#termSort .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === settings.termSort));
   const q = state.tq.trim().toLowerCase();
-  const list = sortTermList(q ? state.terms.filter(t => [t.term, t.full, t.ko].some(s => (s || '').toLowerCase().includes(q))) : state.terms, settings.termSort);
-  $('#termList').innerHTML = (list.length ? '<div class="term-head"><span>약어</span><span>영문 풀이</span><span>한글 뜻</span><span style="text-align:right">사용</span></div>' : '') + list.map(t => {
+  const list = sortTermList(q ? state.terms.filter(t => termMatches(t, q)) : state.terms, settings.termSort);
+  $('#termList').innerHTML = (list.length ? '<div class="term-head"><span>약어</span><span>한국어 발음</span><span>영문 풀이</span><span>한글 뜻</span><span style="text-align:right">사용</span></div>' : '') + list.map(t => {
     const n = termCount(t);
-    return `<button class="term-item" data-id="${esc(t.id)}"><b>${esc(t.term)}</b><span>${esc(t.full)}</span><em>${esc(t.ko)}</em><small>${n ? n + '회' : ''}</small></button>`;
+    return `<button class="term-item" data-id="${esc(t.id)}"><b>${esc(t.term)}</b><i>${esc(t.pron)}</i><span>${esc(t.full)}</span><em>${esc(t.ko)}</em><small>${n ? n + '회' : ''}</small></button>`;
   }).join('');
   $('#termEmpty').classList.toggle('hidden', list.length > 0);
   updateCount();
@@ -1063,7 +1092,7 @@ function showTerm(key) {
   const list = state.terms.filter(t => t.term.toLowerCase() === key);
   if (!list.length) return;
   $('#tvBody').innerHTML = list.map(t =>
-    `<div class="tv-item"><div class="tv-term">${esc(t.term)}</div>${t.full ? `<div class="tv-full">${esc(t.full)}</div>` : ''}${t.ko ? `<div class="tv-ko">${esc(t.ko)}</div>` : ''}<button class="tv-edit" data-edit="${esc(t.id)}">단어장에서 편집</button></div>`).join('');
+    `<div class="tv-item"><div class="tv-term">${esc(t.term)}</div>${t.pron ? `<div class="tv-pron">${esc(t.pron)}</div>` : ''}${t.full ? `<div class="tv-full">${esc(t.full)}</div>` : ''}${t.ko ? `<div class="tv-ko">${esc(t.ko)}</div>` : ''}<button class="tv-edit" data-edit="${esc(t.id)}">단어장에서 편집</button></div>`).join('');
   openModal('#termView');
 }
 $('#tvBody').addEventListener('click', e => {
@@ -1076,6 +1105,7 @@ function openTermEdit(t) {
   teCur = t || null;
   $('#teTitle').textContent = t ? '단어 편집' : '단어 추가';
   $('#teTerm').value = t ? t.term : (tab === 'terms' ? state.tq.trim() : '');
+  $('#tePron').value = t ? t.pron || '' : '';
   $('#teFull').value = t ? t.full || '' : '';
   $('#teKo').value = t ? t.ko || '' : '';
   $('#teDel').classList.toggle('hidden', !t);
@@ -1083,12 +1113,12 @@ function openTermEdit(t) {
   if (!t) setTimeout(() => $('#teTerm').focus(), 60);
 }
 $('#teSave').addEventListener('click', async () => {
-  const term = $('#teTerm').value.trim(), full = $('#teFull').value.trim(), ko = $('#teKo').value.trim();
+  const term = $('#teTerm').value.trim(), pron = $('#tePron').value.trim(), full = $('#teFull').value.trim(), ko = $('#teKo').value.trim();
   if (!term) { toast('약어를 입력해 주세요'); return; }
-  if (!full && !ko) { toast('뜻을 하나 이상 입력해 주세요'); return; }
+  if (!full && !ko && !pron) { toast('발음이나 뜻을 하나 이상 입력해 주세요'); return; }
   const dup = state.terms.find(t => t.term.toLowerCase() === term.toLowerCase() && (!teCur || t.id !== teCur.id));
   if (dup && !(await ask(`'${dup.term}'은(는) 이미 단어장에 있어요.\n뜻이 여러 개라면 함께 저장할 수 있어요. 저장할까요?`, '저장'))) return;
-  const item = { id: teCur ? teCur.id : uid(), term, full, ko };
+  const item = { id: teCur ? teCur.id : uid(), term, pron, full, ko };
   await dbPut('terms', item);
   const i = state.terms.findIndex(t => t.id === item.id);
   if (i >= 0) state.terms[i] = item; else state.terms.push(item);
@@ -1163,7 +1193,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v1.5';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v1.6';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -1311,7 +1341,7 @@ $('#view-settings').addEventListener('click', async e => {
     }
     case 'termsRestore': {
       const have = new Set(state.terms.map(t => t.term.toLowerCase() + '|' + (t.full || '').toLowerCase()));
-      const add = DEFAULT_TERMS.filter(([t, f]) => !have.has(t.toLowerCase() + '|' + f.toLowerCase())).map(([term, full, ko]) => ({ id: uid(), term, full, ko }));
+      const add = DEFAULT_TERMS.filter(([t, f]) => !have.has(t.toLowerCase() + '|' + f.toLowerCase())).map(([term, full, ko]) => ({ id: uid(), term, pron: DEFAULT_PRON[term] || '', full, ko }));
       if (!add.length) { toast('기본 단어가 모두 들어 있어요'); break; }
       await dbPutMany('terms', add); state.terms.push(...add); termsChanged(); renderSettings(); toast(`${add.length}개 단어를 넣었어요`);
       break;
@@ -1376,7 +1406,7 @@ async function importBackup(file) {
       for (const im of r.images || []) images.push({ id: im.id || uid(), w: im.w, h: im.h, blob: await (await fetch(im.data)).blob() });
       recs.push(normRecord({ id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt || null, blocks: r.blocks, text: r.text, images }));
     }
-    const terms = newT.map(t => ({ id: t.id, term: t.term, full: t.full || '', ko: t.ko || '' }));
+    const terms = newT.map(t => ({ id: t.id, term: t.term, pron: t.pron || '', full: t.full || '', ko: t.ko || '' }));
     if (recs.length) await dbPutMany('records', recs);
     if (terms.length) await dbPutMany('terms', terms);
     if (newTpl.length) { settings.templates.push(...newTpl.map(t => ({ id: uid(), name: t.name, fields: t.fields.map(String) }))); saveSettings(); }
@@ -1615,10 +1645,17 @@ document.addEventListener('keydown', e => {
   try {
     db = await openDB();
     if (!localStorage.getItem('hm_seeded')) {
-      await dbPutMany('terms', DEFAULT_TERMS.map(([term, full, ko]) => ({ id: uid(), term, full, ko })));
+      await dbPutMany('terms', DEFAULT_TERMS.map(([term, full, ko]) => ({ id: uid(), term, pron: DEFAULT_PRON[term] || '', full, ko })));
       localStorage.setItem('hm_seeded', '1');
     }
     const [recs, terms] = await Promise.all([dbAll('records'), dbAll('terms')]);
+    // 이전 버전 단어장: 기본 단어에 한국어 발음 채우기 (직접 추가한 단어는 그대로)
+    const needPron = terms.filter(t => t.pron == null);
+    if (needPron.length) {
+      const defFull = Object.fromEntries(DEFAULT_TERMS.map(([term, full]) => [term, full]));
+      needPron.forEach(t => { t.pron = defFull[t.term] === t.full ? (DEFAULT_PRON[t.term] || '') : ''; });
+      await dbPutMany('terms', needPron);
+    }
     state.records = recs.map(normRecord).sort((a, b) => b.createdAt - a.createdAt);
     state.terms = terms; buildTermRegex(); computeCounts();
     renderRecords();
