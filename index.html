@@ -1568,6 +1568,37 @@ function pasteSections(text) {
   }
   return out;
 }
+// 화면에서 복사하면 "이름표 줄" 다음 줄들에 값이 오는 형태 → 줄 단위로 먼저 나눔
+const LINE_LABELS = {
+  name: ['제품명'], ingr: ['성분/함량'], additive: ['첨가제'], rx: ['전문/일반'], single: ['단일/복합'], form: ['제형', '의약품제형'],
+  route: ['투여경로'], look: ['성상'], shape: ['모양'], maker: ['제조/수입사'], company: ['업체명'], consign: ['위탁제조업체'],
+  permit: ['허가·코드'], permitDate: ['허가일'], itemCode: ['품목기준코드'], stdCode: ['표준코드'], review: ['재심사/RMP', '허가심사유형'],
+  bioeq: ['대조/생동'], atc: ['ATC코드'], kpic: ['KPIC약효분류'], doping: ['도핑금지약물정보'], insure: ['보험·안전', '급여정보', '급여인정기준'],
+  dur0: ['의약품안전성'], dur: ['정보(DUR)', '의약품안전성정보(DUR)'], academic: ['학술자료'], keep: ['보관·첨부문서'], pack: ['포장단위'],
+  storage: ['저장방법'], leaflet: ['제품설명서', '첨부문서'], reg: ['등록'], info: ['허가정보·복약정보'], effect: ['효능·효과', '효능효과'],
+  usage: ['용법·용량', '용법용량'], caution: ['사용상의주의사항', '주의사항'], guide: ['복약정보'], maker2: ['제조·수입사'],
+  idmark: ['기타식별표시'], raw: ['원료약품및분량'], markF: ['표시앞'], markB: ['표시뒤'], colorF: ['색상앞'], colorB: ['색상뒤'],
+};
+const LINE_LABEL_MAP = new Map();
+for (const [k, arr] of Object.entries(LINE_LABELS)) arr.forEach(l => LINE_LABEL_MAP.set(l, k));
+const labelKey = l => LINE_LABEL_MAP.get(String(l || '').replace(/\s+/g, ''));
+function lineSections(text) {
+  const out = {}; let cur = null, found = 0;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    const tab = raw.indexOf('\t');
+    const head = tab > 0 ? raw.slice(0, tab).trim() : line;
+    const k = labelKey(head);
+    if (k) {
+      found++;
+      if (out[k] && out[k].trim()) { cur = null; continue; }   // 같은 이름표가 또 나오면 처음 값 유지
+      cur = k; out[k] = tab > 0 ? raw.slice(tab + 1) : '';
+      continue;
+    }
+    if (cur) out[cur] += (out[cur] ? '\n' : '') + raw;
+  }
+  return found >= 3 ? out : null;
+}
 const pasteClean = s => String(s || '').replace(/상세보기\s*>?/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/^[\s:·|]+|[\s:·|]+$/g, '');
 const UNIT_MAP = [[/밀리그램|밀리그람/g, 'mg'], [/마이크로그램|마이크로그람/g, 'mcg'], [/밀리리터/g, 'mL'], [/그램|그람/g, 'g']];
 const unitShort = s => UNIT_MAP.reduce((a, [re, r]) => a.replace(re, r), String(s || ''));
@@ -1575,7 +1606,12 @@ const SHAPE_ORDER = ['장방형', '타원형', '팔각형', '육각형', '오각
 function parseDrugText(text) {
   text = String(text || '').replace(/\r/g, '')
     .split('\n').filter(l => !/^[^\n]{0,40}\s-\s[^\n]*(,[^,\n]+){3,}$/.test(l)).join('\n');   // "의약품정보 - 성상, 모양, …" 같은 안내 줄 빼기
-  const sec = pasteSections(text);
+  const inl = pasteSections(text);
+  const lines = lineSections(text);
+  const hasLabel = v => Object.values(PASTE_LABELS).some(re => re.test(v));
+  const sec = lines ? { ...inl, ...Object.fromEntries(Object.entries(lines).filter(([, v]) => v && v.trim() && !hasLabel(v))) } : inl;
+  const tidy = v => String(v || '').split('\n').map(l => l.trim()).filter(l => l && l !== 'i' && l !== '-' && !/^.{0,20}›$/.test(l)).join('\n');
+  for (const k of ['name', 'ingr', 'rx', 'form', 'route', 'look', 'maker', 'company', 'consign', 'storage', 'effect', 'dur']) if (sec[k] != null) sec[k] = tidy(sec[k]);
   const r = {};
   // 약품명
   if (sec.name) {
@@ -1603,9 +1639,13 @@ function parseDrugText(text) {
   // 성상 → 색 · 모양 · 각인
   const look = pasteClean(sec.look).split('\n')[0];
   if (look) {
-    const colors = [];
-    for (const [cname, , alias] of COLORS) if (look.includes(cname.replace('색', '')) || alias.some(a => look.includes(a))) colors.push(cname);
-    if (colors.length) r.color = [...new Set(colors)].join('/');
+    const phr = look.match(/(?:(?:연한|진한|엷은|짙은|밝은|어두운)\s*)?(?:흰|백|노란|미황|황|주황|분홍|담홍|빨간|적|갈|연두|초록|녹|청록|파란|청|남|보라|자|회|검정|흑)\s*색|투명/g);
+    if (phr) r.color = [...new Set(phr.map(x => x.replace(/\s+/g, ' ').trim()))].join(' / ');
+    else {
+      const colors = [];
+      for (const [cname, , alias] of COLORS) if (look.includes(cname.replace('색', '')) || alias.some(a => look.includes(a))) colors.push(cname);
+      if (colors.length) r.color = [...new Set(colors)].join('/');
+    }
     let sh = pasteClean(sec.shape).split('\n')[0];
     if (!sh) sh = look.includes('캡슐') && !/캡슐\s*모양/.test(look) ? '캡슐' : (SHAPE_ORDER.find(n => look.includes(n)) || (/캡슐\s*모양/.test(look) ? '장방형' : ''));
     if (sh) r.shape = sh.split(/\s/)[0];
@@ -1614,6 +1654,18 @@ function parseDrugText(text) {
     r._look = look;
   }
   // 약학정보원 식별 등록 줄: 등록(2022-03-22) 앞 뒤 ...
+  if (!r.imprint && (sec.markF || sec.markB)) {
+    const v = [pasteClean(sec.markF), pasteClean(sec.markB)].map(x => x.split('\n')[0]).filter(x => x && x !== '-').join(' / ');
+    if (v) r.imprint = v;
+  }
+  if (!r.imprint && lines && lines.reg) {
+    const toks = [];
+    for (const l of lines.reg.split('\n').map(x => x.trim()).filter(Boolean)) {
+      if (/이미지|^\(\d{4}-\d{2}-\d{2}\)$/.test(l)) { if (toks.length && /이미지/.test(l)) break; continue; }
+      if (l !== '없음' && l.length <= 20) toks.push(l);
+    }
+    if (toks.length) r.imprint = toks.join(' / ');
+  }
   const reg = text.match(/등록\(\d{4}-\d{2}-\d{2}\)([^\n]*)/);
   if (reg && !r.imprint) {
     const toks = reg[1].split(/\t+|\s{2,}/).map(t => t.trim()).filter(t => t && t !== '없음');
@@ -1629,7 +1681,7 @@ function parseDrugText(text) {
   if (route) r.route = /경구/.test(route) ? 'PO' : route;
   else if (/정|캡슐/.test(form) || /정제|캡슐/.test(look)) r.route = 'PO';
   // 분류 · 효능
-  const kpic = pasteClean(sec.kpic);
+  const kpic = lines && lines.kpic ? lines.kpic.split('\n').map(l => l.trim()).filter(Boolean).join(' ').replace(/\s*›\s*/g, '>') : pasteClean(sec.kpic);
   if (kpic) {
     const first = kpic.split('\n').find(l => l.includes('>')) || kpic.split('\n')[0];
     const path = first.replace(/^[A-Za-z0-9 ,.\-()]+(?=[가-힣])/, '').split('>').map(s => s.trim()).filter(Boolean);
@@ -1640,9 +1692,11 @@ function parseDrugText(text) {
   }
   // 주의사항 (DUR)
   const dur = pasteClean(sec.dur);
-  if (dur) r.caution = dur.replace(/(용량주의|병용금기|임부금기|노인주의|연령금기|투여기간주의|효능군중복|분할주의|특정연령대금기|수유부주의)\s*/g, '$1 ').replace(/\n/g, ' · ').slice(0, 220);
+  if (dur) r.caution = dur.replace(/[\s·›>]+$/, '').replace(/(용량주의|병용금기|임부금기|노인주의|연령금기|투여기간주의|효능군중복|분할주의|특정연령대금기|수유부주의)\s*/g, '$1 ').replace(/\n/g, ' · ').slice(0, 220);
   // 메모: 보관 · 제조사 · 식별코드
   const memo = [];
+  const rx = pasteClean(sec.rx).split('\n')[0];
+  if (rx && rx.length <= 30) memo.push('구분: ' + rx);
   const store = pasteClean(sec.storage).split('\n')[0];
   if (store) memo.push('보관: ' + store);
   const maker = pasteClean(sec.maker).split('\n')[0] || pasteClean(sec.company).split('\n')[0] || pasteClean(sec.consign).split('\n')[0];
@@ -1658,7 +1712,6 @@ function parseDrugText(text) {
   r._src = src;
   return r;
 }
-
 function applyPaste(text) {
   const r = parseDrugText(text);
   if (r.name) {
@@ -1823,7 +1876,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v1.8';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v1.9';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
