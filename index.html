@@ -265,6 +265,14 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .de-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .de-imgs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .de-imgs .ed-img img{width:72px;height:72px}
+.paste-box{background:var(--accent-weak);border-radius:12px;padding:12px;margin:8px 0 4px}
+.paste-box .hint{margin:8px 0 0}
+.paste-box .dv-links{margin-top:8px}
+.paste-box .dv-links a{background:var(--bg,#fff)}
+.fld input.filled,.fld textarea.filled{border-color:var(--accent);background:var(--accent-weak)}
+#pasteBox{z-index:66}
+#pasteText{width:100%;min-height:30vh;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;resize:vertical;outline:none;background:var(--bg,#fff);color:var(--text)}
+#pasteText:focus{border-color:var(--accent)}
 .sample-note{font-size:12.5px;color:var(--muted);background:var(--surface);border-radius:10px;padding:8px 10px;margin-top:10px}
 .term-head,.side-brand,.side-new,.desk-only,#sidePh{display:none}
 .term-item small:empty,.term-item i:empty{display:none}
@@ -446,6 +454,11 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 <div id="drugEdit" class="backdrop hidden">
   <div class="dialog">
     <h3 id="deTitle">약품 추가</h3>
+    <div class="paste-box">
+      <button class="btn primary" id="dePasteBtn" style="width:100%">붙여넣어 채우기</button>
+      <p class="hint">약학정보원이나 의약품안전나라에서 약 상세 화면을 <b>전체 선택 → 복사</b>한 뒤 누르면 칸이 자동으로 채워져요. 사진은 함께 오지 않으니 화면을 캡처해서 아래 [사진 추가]로 넣어 주세요.</p>
+      <div class="dv-links"><a id="deFindNedrug" href="https://nedrug.mfds.go.kr/" target="_blank" rel="noopener">의약품안전나라에서 찾기</a><a href="https://www.health.kr/" target="_blank" rel="noopener">약학정보원 열기</a></div>
+    </div>
     <label class="fld">약품명 (상품명)<input id="deName" autocomplete="off" placeholder="예: 타이레놀정500mg"></label>
     <label class="fld">성분명<input id="deIngr" autocomplete="off" placeholder="예: 아세트아미노펜 500mg"></label>
     <label class="fld">한국어 발음<input id="dePron" autocomplete="off" placeholder="예: 타이레놀 / 아세트아미노펜"></label>
@@ -472,6 +485,15 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
       <button class="btn" data-close>취소</button>
       <button class="btn primary" id="deSave">저장</button>
     </div>
+  </div>
+</div>
+<!-- 붙여넣기 -->
+<div id="pasteBox" class="backdrop hidden">
+  <div class="dialog">
+    <h3>약품 정보 붙여넣기</h3>
+    <p class="hint">복사한 내용을 아래 칸에 붙여 넣으세요. (칸을 길게 누르면 '붙여넣기'가 나와요)</p>
+    <textarea id="pasteText" placeholder="여기에 붙여넣기"></textarea>
+    <div class="row-btns"><button class="btn" data-close>취소</button><button class="btn primary" id="pasteApply">채우기</button></div>
   </div>
 </div>
 <datalist id="routeList"><option>PO</option><option>IV</option><option>IM</option><option>SC</option><option>SL</option><option>외용</option><option>흡입</option><option>점안</option></datalist>
@@ -1423,6 +1445,7 @@ function openDrugEdit(d) {
   $('#deTitle').textContent = d ? '약품 편집' : '약품 추가';
   for (const [k, sel] of Object.entries(DE_FIELDS)) $(sel).value = d ? d[k] || '' : (k === 'name' && tab === 'drugs' ? state.dq.trim() : '');
   $('#deDel').classList.toggle('hidden', !d);
+  $$('#drugEdit .filled').forEach(el => el.classList.remove('filled'));
   renderDeImgs();
   openModal('#drugEdit');
   $('#drugEdit .dialog').scrollTop = 0;
@@ -1488,6 +1511,192 @@ async function addSampleDrugs() {
   return add.length;
 }
 fillFilterOptions();
+/* ───────── 약품 정보 붙여넣기 해석 (약학정보원 · 의약품안전나라) ───────── */
+const PASTE_LABELS = {
+  name: /제품명/,
+  ingr: /성분\s*\/\s*함량/,
+  additive: /첨가제\s*:?/,
+  rx: /전문\s*\/\s*일반/,
+  single: /단일\s*\/\s*복합/,
+  form: /제형/,
+  route: /투여\s*경로/,
+  look: /성상/,
+  shape: /(?:^|[\n\t])\s*모양(?=[\s:])/,
+  maker: /제조\s*\/\s*수입사/,
+  company: /(?:^|[\n\t])\s*업체명/,
+  consign: /위탁제조업체/,
+  permit: /허가\s*·\s*코드/,
+  permitDate: /허가일/,
+  itemCode: /품목기준코드/,
+  stdCode: /표준코드/,
+  review: /재심사\s*\/\s*RMP|허가심사유형/,
+  bioeq: /대조\s*\/\s*생동/,
+  atc: /ATC\s*코드/,
+  kpic: /KPIC\s*약효분류/,
+  doping: /도핑금지\s*약물정보/,
+  insure: /보험\s*·\s*안전|급여정보/,
+  dur: /의약품\s*안전성\s*정보\s*\(DUR\)|정보\s*\(DUR\)/,
+  academic: /학술자료/,
+  keep: /보관\s*·\s*첨부문서/,
+  pack: /포장단위/,
+  storage: /저장\s*방법/,
+  leaflet: /제품설명서|첨부문서/,
+  idmark: /기타식별표시/,
+  raw: /원료약품\s*및\s*분량/,
+  effect: /효능\s*·?\s*효과/,
+  usage: /용법\s*·?\s*용량/,
+  caution: /사용상의\s*주의사항/,
+  eyak: /e약은요/,
+  bioinfo: /생동성\s*시험\s*정보/,
+};
+function pasteSections(text) {
+  const hits = [];
+  for (const [key, re] of Object.entries(PASTE_LABELS)) {
+    const g = new RegExp(re.source, 'g');
+    let m;
+    while ((m = g.exec(text))) { hits.push({ key, start: m.index, end: m.index + m[0].length }); if (!m[0].length) g.lastIndex++; }
+  }
+  hits.sort((a, b) => a.start - b.start || b.end - a.end);
+  const out = {};
+  for (let i = 0; i < hits.length; i++) {
+    const h = hits[i];
+    if (out[h.key] != null) continue;          // 같은 이름표는 처음 것만
+    let j = i + 1;
+    while (j < hits.length && hits[j].start < h.end) j++;
+    const stop = j < hits.length ? hits[j].start : text.length;
+    out[h.key] = text.slice(h.end, stop);
+  }
+  return out;
+}
+const pasteClean = s => String(s || '').replace(/상세보기\s*>?/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/^[\s:·|]+|[\s:·|]+$/g, '');
+const UNIT_MAP = [[/밀리그램|밀리그람/g, 'mg'], [/마이크로그램|마이크로그람/g, 'mcg'], [/밀리리터/g, 'mL'], [/그램|그람/g, 'g']];
+const unitShort = s => UNIT_MAP.reduce((a, [re, r]) => a.replace(re, r), String(s || ''));
+const SHAPE_ORDER = ['장방형', '타원형', '팔각형', '육각형', '오각형', '사각형', '삼각형', '마름모형', '반원형', '원형'];
+function parseDrugText(text) {
+  text = String(text || '').replace(/\r/g, '')
+    .split('\n').filter(l => !/^[^\n]{0,40}\s-\s[^\n]*(,[^,\n]+){3,}$/.test(l)).join('\n');   // "의약품정보 - 성상, 모양, …" 같은 안내 줄 빼기
+  const sec = pasteSections(text);
+  const r = {};
+  // 약품명
+  if (sec.name) {
+    const nm = unitShort(pasteClean(sec.name).split('\n')[0].split(/\s·\s|\s\|\s/)[0]).replace(/\s*\([^)]*[가-힣][^)]*\)\s*$/, '').trim();
+    if (nm) r.name = nm;
+  }
+  // 성분 · 함량
+  const amounts = [];
+  if (sec.ingr) {
+    const lines = pasteClean(sec.ingr).split('\n').map(l => l.trim()).filter(l => l && !/^\d+\s*(정|캡슐|포|병|mL|ml|g|장|매)\s*중$/.test(l) && !/^1.{0,8}중$/.test(l));
+    const parts = lines.map(l => unitShort(l.replace(/\s*\([A-Za-z0-9 ,.\-'/]+\)\s*/g, ' ').replace(/\s+/g, ' ').trim()));
+    if (parts.length) r.ingr = parts.join(', ');
+    parts.forEach(p => { const m = p.match(/([\d.,]+\s*(?:mg|mcg|g|mL|%|IU|단위))/i); if (m) amounts.push(m[1].replace(/\s+/g, '')); });
+  } else if (sec.raw) {
+    const rows = [];
+    const re = /(?:^|\n)\s*\d+\s+([^\s\d][^\t\n]*?)\s+([\d.,]+)\s+(밀리그램|밀리그람|마이크로그램|그램|밀리리터|mg|g|mL|%)([^\n]*)/g;
+    let m;
+    while ((m = re.exec(sec.raw))) {
+      const as = (m[4].match(/([가-힣A-Za-z]+으로서\s*[\d.,]+\s*(?:mg|mcg|g|mL|밀리그램|마이크로그램|그램))/) || [])[1];
+      rows.push(`${m[1].trim()} ${m[2]}${unitShort(m[3])}` + (as ? ` (${unitShort(as)})` : ''));
+      amounts.push(as ? unitShort(as).match(/[\d.,]+\s*\S+$/)[0].replace(/\s+/g, '') : m[2] + unitShort(m[3]));
+    }
+    if (rows.length) r.ingr = rows.join(', ');
+  }
+  // 성상 → 색 · 모양 · 각인
+  const look = pasteClean(sec.look).split('\n')[0];
+  if (look) {
+    const colors = [];
+    for (const [cname, , alias] of COLORS) if (look.includes(cname.replace('색', '')) || alias.some(a => look.includes(a))) colors.push(cname);
+    if (colors.length) r.color = [...new Set(colors)].join('/');
+    let sh = pasteClean(sec.shape).split('\n')[0];
+    if (!sh) sh = look.includes('캡슐') && !/캡슐\s*모양/.test(look) ? '캡슐' : (SHAPE_ORDER.find(n => look.includes(n)) || (/캡슐\s*모양/.test(look) ? '장방형' : ''));
+    if (sh) r.shape = sh.split(/\s/)[0];
+    const marks = look.match(/[A-Z][A-Z0-9\-]{1,}(?:\s?[0-9]+)?/g);
+    if (marks) r.imprint = [...new Set(marks)].join(' / ');
+    r._look = look;
+  }
+  // 약학정보원 식별 등록 줄: 등록(2022-03-22) 앞 뒤 ...
+  const reg = text.match(/등록\(\d{4}-\d{2}-\d{2}\)([^\n]*)/);
+  if (reg && !r.imprint) {
+    const toks = reg[1].split(/\t+|\s{2,}/).map(t => t.trim()).filter(t => t && t !== '없음');
+    const v = (toks.length ? toks : [reg[1].trim()]).join(' / ').replace(/없음$/, '').trim();
+    if (v && v.length <= 40) r.imprint = v;
+  }
+  // 제형 · 함량
+  const form = pasteClean(sec.form).split('\n')[0] || (look.match(/(필름코팅정|서방정|장용정|연질캡슐|경질캡슐|캡슐|정제|정|시럽|주사제|산제|과립)\s*(?:제)?\.?$/) || [])[1] || '';
+  const strength = [amounts.length === 1 ? amounts[0] : '', form].filter(Boolean).join(' ');
+  if (strength) r.strength = strength;
+  // 투여 경로
+  const route = pasteClean(sec.route).split('\n')[0];
+  if (route) r.route = /경구/.test(route) ? 'PO' : route;
+  else if (/정|캡슐/.test(form) || /정제|캡슐/.test(look)) r.route = 'PO';
+  // 분류 · 효능
+  const kpic = pasteClean(sec.kpic);
+  if (kpic) {
+    const first = kpic.split('\n').find(l => l.includes('>')) || kpic.split('\n')[0];
+    const path = first.replace(/^[A-Za-z0-9 ,.\-()]+(?=[가-힣])/, '').split('>').map(s => s.trim()).filter(Boolean);
+    r.cls = path.length > 1 ? path.slice(1).join(' > ') : path.join('');
+  } else if (sec.effect) {
+    const eff = pasteClean(sec.effect).split('\n').find(l => /[가-힣]{2}/.test(l) && !/^\d+\.\s*주효능/.test(l) && !/다운로드/.test(l));
+    if (eff) r.cls = eff.replace(/^\d+[.)]\s*/, '').slice(0, 60);
+  }
+  // 주의사항 (DUR)
+  const dur = pasteClean(sec.dur);
+  if (dur) r.caution = dur.replace(/(용량주의|병용금기|임부금기|노인주의|연령금기|투여기간주의|효능군중복|분할주의|특정연령대금기|수유부주의)\s*/g, '$1 ').replace(/\n/g, ' · ').slice(0, 220);
+  // 메모: 보관 · 제조사 · 식별코드
+  const memo = [];
+  const store = pasteClean(sec.storage).split('\n')[0];
+  if (store) memo.push('보관: ' + store);
+  const maker = pasteClean(sec.maker).split('\n')[0] || pasteClean(sec.company).split('\n')[0] || pasteClean(sec.consign).split('\n')[0];
+  if (maker) memo.push('제조/수입: ' + maker);
+  const idm = pasteClean(sec.idmark).match(/식별표시\s*:\s*(\S+)/);
+  if (idm) memo.push('식별코드: ' + idm[1]);
+  const src = /KPIC|약학정보원|health\.kr/.test(text) ? '약학정보원' : /의약\(외\)품|원료약품|e약은요|nedrug/.test(text) ? '의약품안전나라' : '';
+  memo.push(`${src ? src + '에서 ' : ''}붙여넣기 (${new Date().toLocaleDateString('ko-KR')})`);
+  r.memo = memo.join('\n');
+  // 링크
+  const link = text.match(/https?:\/\/(?:www\.)?health\.kr\/drug\/[^\s"'<>]+/);
+  if (link) r.link = link[0];
+  r._src = src;
+  return r;
+}
+
+function applyPaste(text) {
+  const r = parseDrugText(text);
+  if (r.name) {
+    const ing = (r.ingr || '').split(/[\s,(]/)[0].replace(/(염산염|베실산염|푸마르산염|수화물|일수화물|나트륨|칼륨|칼슘)+$/, '');
+    r.pron = [...new Set([drugShort(r.name), ing].filter(x => x && /[가-힣]/.test(x)))].join(' / ');
+  }
+  const keys = Object.keys(DE_FIELDS).filter(k => k !== 'memo' && r[k]);
+  if (keys.length < 2) return false;
+  let filled = 0, kept = 0;
+  for (const k of Object.keys(DE_FIELDS)) {
+    if (!r[k]) continue;
+    const el = $(DE_FIELDS[k]);
+    if (k === 'memo') { el.value = el.value.trim() ? el.value.trim() + '\n' + r.memo : r.memo; el.classList.add('filled'); continue; }
+    if (el.value.trim() && el.value.trim() !== r[k]) { kept++; continue; }
+    el.value = r[k]; el.classList.add('filled'); filled++;
+  }
+  toast(kept ? `${filled}개 칸을 채웠어요. 이미 적힌 ${kept}개 칸은 그대로 뒀어요` : `${filled}개 칸을 채웠어요. 확인하고 저장해 주세요`);
+  return true;
+}
+$('#drugEdit').addEventListener('input', e => { if (e.target.classList) e.target.classList.remove('filled'); });
+$('#dePasteBtn').addEventListener('click', async () => {
+  let t = '';
+  try { if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText(); } catch (e) {}
+  if (t && applyPaste(t)) return;
+  $('#pasteText').value = '';
+  openModal('#pasteBox');
+  setTimeout(() => $('#pasteText').focus(), 60);
+});
+$('#pasteApply').addEventListener('click', () => {
+  const t = $('#pasteText').value;
+  if (!t.trim()) { toast('붙여 넣은 내용이 없어요'); return; }
+  if (applyPaste(t)) closeModal('#pasteBox');
+  else toast('약 정보를 찾지 못했어요. 약 상세 화면 전체를 복사했는지 확인해 주세요');
+});
+$('#deFindNedrug').addEventListener('click', e => {
+  const n = $('#deName').value.trim();
+  e.currentTarget.href = n ? nedrugURL(n) : 'https://nedrug.mfds.go.kr/';
+});
 
 /* ───────── 단어장 ───────── */
 function renderTerms() {
@@ -1614,7 +1823,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v1.7';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v1.8';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
