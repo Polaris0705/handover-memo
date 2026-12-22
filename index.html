@@ -271,6 +271,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .paste-box .dv-links a{background:var(--bg,#fff)}
 .fld input.filled,.fld textarea.filled{border-color:var(--accent);background:var(--accent-weak)}
 #pasteBox,#apiBox{z-index:66}
+.bm-code{width:100%;height:76px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:var(--text);resize:none}
+.bm-steps{margin:6px 0 0;padding-left:20px;font-size:13.5px;color:var(--muted);line-height:1.7}
+.bm-link{display:inline-block;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff!important;font-weight:700;text-decoration:none;margin-top:6px}
 .api-row{display:flex;gap:8px;margin-top:10px}
 .api-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;outline:none;background:var(--bg,#fff);color:var(--text)}
 .api-row input:focus{border-color:var(--accent)}
@@ -468,7 +471,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
     <h3 id="deTitle">약품 추가</h3>
     <div class="paste-box">
       <div class="paste-btns"><button class="btn primary" id="deApiBtn">식약처에서 검색</button><button class="btn" id="dePasteBtn" style="background:var(--bg,#fff)">붙여넣어 채우기</button></div>
-      <p class="hint"><b>식약처에서 검색</b>: 약 이름으로 찾아 고르면 생김새·사진까지 채워져요 (인터넷 필요).<br><b>붙여넣어 채우기</b>: 약학정보원 약 화면을 전체 복사한 뒤 누르면 칸이 채워져요.</p>
+      <p class="hint"><b>식약처에서 검색</b>: 약 이름으로 찾아 고르면 생김새·사진까지 채워져요 (인터넷 필요).<br><b>붙여넣어 채우기</b>: 약학정보원 약 화면을 전체 복사한 뒤 누르면 칸이 채워져요.<br>복사가 막힌 화면은 <b>설정 → 다른 사이트에서 약 정보 보내기</b>의 북마크를 쓰세요.</p>
       <div class="dv-links"><a id="deFindNedrug" href="https://nedrug.mfds.go.kr/" target="_blank" rel="noopener">의약품안전나라에서 찾기</a><a href="https://www.health.kr/" target="_blank" rel="noopener">약학정보원 열기</a></div>
     </div>
     <label class="fld">약품명 (상품명)<input id="deName" autocomplete="off" placeholder="예: 타이레놀정500mg"></label>
@@ -625,6 +628,14 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 
 <script>
 'use strict';
+// 북마크("인계메모로 보내기")로 넘어온 약 화면 글자
+let pendingImport = null;
+try {
+  if (location.hash.startsWith('#import=')) {
+    pendingImport = decodeURIComponent(location.hash.slice(8));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+} catch (e) { pendingImport = null; }
 /* ───────── 아이콘 ───────── */
 const sv = (p, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const BOOK = '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>';
@@ -1379,7 +1390,7 @@ function pillSVG(d, size = 40) {
 function drugThumb(d) {
   return `<span class="dthumb">${d.images && d.images.length ? `<img src="${imgURL(d.images[0])}" alt="">` : pillSVG(d)}</span>`;
 }
-const drugShort = name => String(name || '').replace(/\s*\(.*$/, '').replace(/(정|캡슐|연질캡슐|시럽|현탁액|주사|주|액|산|과립|패취|크림|연고|겔)?\s*[\d.,]+\s*(mg|g|ml|mcg|㎎|㎖|밀리그램|밀리그람|마이크로그램|%).*$/i, '').replace(/(정|캡슐|시럽|주사|주|액|산|과립|서방정|장용정)$/, '').trim();
+const drugShort = name => String(name || '').replace(/\s*\(.*$/, '').replace(/(서방정|장용정|필름코팅정|구강붕해정|츄어블정|연질캡슐|경질캡슐|정|캡슐|시럽|현탁액|주사|주|액|산|과립|패취|크림|연고|겔)?\s*[\d.,]+\s*(mg|g|ml|mcg|㎎|㎖|밀리그램|밀리그람|마이크로그램|%).*$/i, '').replace(/(정|캡슐|시럽|주사|주|액|산|과립|서방정|장용정)$/, '').trim();
 let drugRe = null, drugKeyMap = new Map(), drugCounts = new Map();
 function buildDrugRegex() {
   drugKeyMap = new Map();
@@ -1763,7 +1774,7 @@ $('#dePasteBtn').addEventListener('click', async () => {
   let t = '';
   try { if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText(); } catch (e) {}
   if (t && applyPaste(t)) return;
-  $('#pasteText').value = '';
+  $('#pasteText').value = lastImport || '';
   openModal('#pasteBox');
   setTimeout(() => $('#pasteText').focus(), 60);
 });
@@ -1907,6 +1918,24 @@ $('#apiList').addEventListener('click', async e => {
   applyFields(r);
 });
 $('#deApiBtn').addEventListener('click', openApiSearch);
+function bookmarkletCode() {
+  const app = location.origin + location.pathname.replace(/index\.html$/, '');
+  return "javascript:(function(){var t=(document.body.innerText||document.body.textContent||'').replace(/\\n{3,}/g,'\\n\\n').slice(0,15000);"
+    + "if(t.length<20){alert('이 화면에서 글자를 찾지 못했어요');return;}"
+    + "location.href=" + JSON.stringify(app + '#import=') + "+encodeURIComponent(t);})()";
+}
+let lastImport = '';
+function runPendingImport() {
+  if (!pendingImport) return;
+  const text = pendingImport; pendingImport = null; lastImport = text;
+  setTab('drugs');
+  openDrugEdit(null);
+  if (!applyPaste(text)) {
+    $('#pasteText').value = text;
+    openModal('#pasteBox');
+    toast('약 정보를 찾지 못했어요. 약 상세 화면에서 다시 시도해 주세요');
+  }
+}
 async function apiCheck() {
   const out = $('#apiCheckMsg');
   out.textContent = '확인 중…';
@@ -2047,7 +2076,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.1';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.2';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -2146,6 +2175,19 @@ function renderSettings() {
     <button class="set-btn" data-s="drugsRestore">약품 샘플 다시 넣기<small>약품 ${state.drugs.length}개</small></button>
     <button class="set-btn" data-s="termsRestore">기본 단어 다시 넣기<small>단어 ${state.terms.length}개</small></button>
   </section>
+  <section class="set"><h3>다른 사이트에서 약 정보 보내기</h3>
+    <p class="hint">의약품안전나라·약학정보원 약 화면에서 이 북마크를 누르면, 복사가 막힌 화면도 글자를 읽어 와서 약품 추가 칸을 채워 줘요.</p>
+    <textarea class="bm-code" id="bmCode" readonly>${esc(bookmarkletCode())}</textarea>
+    <div class="row-btns" style="margin-top:6px"><button class="btn primary" data-s="bmCopy">북마크 코드 복사</button></div>
+    <p class="hint" style="margin:12px 0 0"><b>폰 (크롬)</b></p>
+    <ol class="bm-steps">
+      <li>위 [북마크 코드 복사]를 누릅니다.</li>
+      <li>아무 페이지에서 ⋮ → ☆(북마크)를 누르고, 바로 뜨는 [수정]을 누릅니다.</li>
+      <li>이름은 <b>인계메모</b>, URL 칸은 모두 지우고 복사한 코드를 붙여 넣은 뒤 저장합니다.</li>
+      <li>약 화면에서 <b>주소창에 "인계메모"</b>를 입력하고, 목록에 뜬 ☆ 인계메모를 누릅니다.</li>
+    </ol>
+    <p class="hint" style="margin:10px 0 0"><b>PC (크롬·엣지)</b>: 아래 버튼을 북마크바로 끌어다 놓고, 약 화면에서 누르면 돼요.<br><a class="bm-link" id="bmLink" href="#" onclick="return false">인계메모로 보내기</a></p>
+  </section>
   <section class="set"><h3>약품 검색 서버</h3>
     <p class="hint">약품정보의 [식약처에서 검색]이 쓰는 중계 서버 주소예요. 관리자에게 받은 주소를 넣어 주세요.${DRUG_API_URL ? ' 비워 두면 기본 서버를 써요.' : ''}</p>
     <label class="fld">서버 주소<input id="apiUrl" inputmode="url" autocomplete="off" placeholder="${esc(DRUG_API_URL || 'https://○○○.workers.dev')}" value="${esc(settings.drugApi || '')}"></label>
@@ -2175,6 +2217,7 @@ function renderSettings() {
     <button class="set-btn" data-s="updCheck">업데이트 확인<small>지금 ${APP_VER}</small></button>
     <p class="ver">인계 메모 ${APP_VER}</p>
   </section>`;
+  const bl = $('#bmLink'); if (bl) bl.setAttribute('href', bookmarkletCode());
   $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
   if (navigator.storage && navigator.storage.estimate) {
     navigator.storage.estimate().then(est => { const u = $('#usage'); if (u) u.textContent = `기록 ${state.records.length}개 · 사용 중 약 ${fmtBytes(est.usage || 0)}`; }).catch(() => {});
@@ -2198,6 +2241,12 @@ $('#view-settings').addEventListener('click', async e => {
       const add = DEFAULT_TEMPLATES.filter(t => !names.has(t.name)).map(t => ({ ...clone(t), id: uid() }));
       if (!add.length) { toast('기본 서식이 모두 들어 있어요'); break; }
       settings.templates.push(...add); saveSettings(); renderSettings(); toast(`서식 ${add.length}개를 넣었어요`);
+      break;
+    }
+    case 'bmCopy': {
+      const code = bookmarkletCode();
+      try { await navigator.clipboard.writeText(code); toast('복사했어요. 북마크 URL 칸에 붙여 넣으세요'); }
+      catch (e) { const t = $('#bmCode'); t.focus(); t.select(); toast('코드를 길게 눌러 복사해 주세요'); }
       break;
     }
     case 'apiSave': {
@@ -2556,6 +2605,9 @@ document.addEventListener('keydown', e => {
     $('#recEmpty').classList.remove('hidden');
     $('#recEmpty').innerHTML = '저장소를 열 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.<br>계속 안 되면 앱을 초기화해 보세요.<br><button class="btn danger" id="initReset" style="flex:none;padding:10px 18px;margin-top:12px">앱 전체 초기화</button>';
     $('#initReset').addEventListener('click', () => fullReset());
+  }
+  if (pendingImport) {
+    const waitImport = setInterval(() => { if (!lock.mode && !document.querySelector('#sqModal:not(.hidden)')) { clearInterval(waitImport); runPendingImport(); } }, 300);
   }
   if (settings.pinSetupDone && settings.pinHash && !settings.sqHash) {
     // 이전 버전에서 PIN만 정한 경우: 잠금 해제 후 보안 질문 설정 안내
