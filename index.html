@@ -1753,12 +1753,14 @@ $('#dvBody').addEventListener('click', e => { const img = e.target.closest('img[
 $('#dvEdit').addEventListener('click', () => { closeModal('#drugView'); openDrugEdit(dvCur); });
 $('#dvApi').addEventListener('click', () => { closeModal('#drugView'); openDrugEdit(dvCur); openApiSearch(); });
 
-let deCur = null, deImages = [], deAlias = '';
+let deCur = null, deImages = [], deAlias = '', deSession = 0;
+const deSaved = {};
 const DE_FIELDS = { name: '#deName', ingr: '#deIngr', pron: '#dePron', cls: '#deCls', strength: '#deStrength', route: '#deRoute', color: '#deColor', shape: '#deShape', imprint: '#deImprint', caution: '#deCaution', memo: '#deMemo', link: '#deLink' };
 function openDrugEdit(d) {
   deCur = d || null;
   deImages = d && d.images ? [...d.images] : [];
   deAlias = d ? d.alias || '' : '';
+  deSession++;
   $('#deTitle').textContent = d ? '약품 편집' : '약품 추가';
   for (const [k, sel] of Object.entries(DE_FIELDS)) $(sel).value = d ? d[k] || '' : (k === 'name' && tab === 'drugs' ? state.dq.trim() : '');
   $('#deDel').classList.toggle('hidden', !d);
@@ -1789,6 +1791,7 @@ $('#deSave').addEventListener('click', async () => {
   try { await dbPut('drugs', item); } catch (err) { toast('저장하지 못했어요. 저장공간을 확인해 주세요'); return; }
   const i = state.drugs.findIndex(d => d.id === item.id);
   if (i >= 0) state.drugs[i] = item; else state.drugs.push(item);
+  deSaved[deSession] = item.id;
   closeModal('#drugEdit'); drugsChanged(); toast('저장했어요'); requestPersist();
 });
 $('#deDel').addEventListener('click', async () => {
@@ -2183,30 +2186,54 @@ function renderApiList() {
 $('#apiForm').addEventListener('submit', e => { e.preventDefault(); apiSearch(true); });
 $('#apiMore').addEventListener('click', () => { apiState.page++; apiSearch(false); });
 // 식약처 결과 하나 → 칸 값 + 사진
-async function fetchApiDetail(it) {
+// 식약처 결과 하나 → 바로 쓸 수 있는 칸 값 (낱알식별 정보만, 기다리지 않음)
+function apiBaseInfo(it) {
   const r = mapGrn(it);
-  // e약은요(효능·주의·보관)와 사진을 동시에 받기
-  const easyP = r._seq ? apiGet('/easy', { item_seq: r._seq, numOfRows: 1 }).catch(() => null) : Promise.resolve(null);
-  const imgP = r._img ? fetch(apiBase() + '/img?u=' + encodeURIComponent(r._img)).then(async res => res.ok && /^image\//.test(res.headers.get('Content-Type') || '') ? compressImage(await res.blob()) : null).catch(() => null) : Promise.resolve(null);
-  const [easyJ, image] = await Promise.all([easyP, imgP]);
-  if (easyJ) {
-    try {
-      const { list } = apiItems(easyJ);
-      const ei = list[0];
-      if (ei) {
-        const eff = stripTags(gv(ei, 'efcyQesitm'));
-        if (eff && !r.cls) r.cls = eff.split(/\.\s/)[0].slice(0, 60);
-        const warn = [stripTags(gv(ei, 'atpnWarnQesitm')), stripTags(gv(ei, 'atpnQesitm'))].filter(Boolean).join(' ');
-        if (warn) r.caution = warn.length > 220 ? warn.slice(0, 218) + '…' : warn;
-        const dep = stripTags(gv(ei, 'depositMethodQesitm'));
-        if (dep) r.memo = '보관: ' + dep + '\n' + r.memo;
-      }
-    } catch (err) { /* e약은요는 일반의약품만 있어서 없을 수 있음 */ }
-  }
+  const extra = { seq: r._seq, img: r._img, otc: !/전문/.test(gv(it, 'ETC_OTC_NAME', 'etcOtcName')) };
   ['_seq', '_img', '_ent', '_chart'].forEach(k => delete r[k]);
   const ing = (r.ingr || '').split(/[\s,(]/)[0].replace(/(염산염|베실산염|푸마르산염|수화물|일수화물|나트륨|칼륨|칼슘)+$/, '');
   r.pron = [...new Set([drugShort(r.name), ing].filter(x => x && /[가-힣]/.test(x)))].join(' / ');
-  return { r, image };
+  return { r, extra };
+}
+const withTimeout = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
+// 뒤에서 받는 것: 사진 + (일반의약품만) e약은요 효능·주의·보관. 10초 넘으면 포기
+async function apiExtras(extra) {
+  const easyP = extra.seq && extra.otc ? withTimeout(apiGet('/easy', { item_seq: extra.seq, numOfRows: 1 }).catch(() => null), 10000) : Promise.resolve(null);
+  const imgP = extra.img ? withTimeout(fetch(apiBase() + '/img?u=' + encodeURIComponent(extra.img)).then(async res => res.ok && /^image\//.test(res.headers.get('Content-Type') || '') ? compressImage(await res.blob()) : null).catch(() => null), 10000) : Promise.resolve(null);
+  const [easyJ, image] = await Promise.all([easyP, imgP]);
+  const fields = {};
+  if (easyJ) {
+    try {
+      const ei = apiItems(easyJ).list[0];
+      if (ei) {
+        const eff = stripTags(gv(ei, 'efcyQesitm'));
+        if (eff) fields.effect = eff.split(/\.\s/)[0].slice(0, 60);
+        const warn = [stripTags(gv(ei, 'atpnWarnQesitm')), stripTags(gv(ei, 'atpnQesitm'))].filter(Boolean).join(' ');
+        if (warn) fields.caution = warn.length > 220 ? warn.slice(0, 218) + '…' : warn;
+        const dep = stripTags(gv(ei, 'depositMethodQesitm'));
+        if (dep) fields.memo = '보관: ' + dep;
+      }
+    } catch (err) {}
+  }
+  return { fields, image };
+}
+// 뒤에서 받은 것을 값 묶음에 덧붙이기 (주의사항은 덮어쓰고 원래 값은 메모로)
+function applyExtrasTo(cur, fields) {
+  const r = {};
+  if (fields.caution) r.caution = fields.caution;
+  if (fields.effect && !String(cur.cls || '').trim()) r.cls = fields.effect;
+  if (fields.memo) r.memo = fields.memo;
+  return Object.keys(r).length ? mergeOverwrite(cur, r).out : cur;
+}
+async function patchSavedDrug(id, ex) {
+  const d = state.drugs.find(x => x.id === id); if (!d) return false;
+  if (!ex.image && !Object.keys(ex.fields).length) return false;
+  const item = { ...applyExtrasTo(d, ex.fields), images: ex.image ? [ex.image, ...(d.images || [])] : d.images || [], updatedAt: Date.now() };
+  try { await dbPut('drugs', item); } catch (e) { return false; }
+  const k = state.drugs.findIndex(x => x.id === id); if (k >= 0) state.drugs[k] = item;
+  if (tab === 'drugs') renderDrugs();
+  if (dvCur && dvCur.id === id && !$('#drugView').classList.contains('hidden')) openDrugView(item);
+  return true;
 }
 // 식약처 정보로 덮어쓰고, 바뀐 원래 값은 메모에 남김
 const FIELD_LABEL = { name: '약품명', ingr: '성분', pron: '발음', cls: '분류·효능', strength: '함량·제형', route: '투여 경로', color: '색', shape: '모양', imprint: '각인', caution: '주의사항', link: '링크' };
@@ -2235,17 +2262,30 @@ function mergeOverwrite(cur, r) {
 $('#apiList').addEventListener('click', async e => {
   const b = e.target.closest('[data-i]'); if (!b) return;
   const it = apiState.list[+b.dataset.i]; if (!it) return;
-  $('#apiMsg').textContent = '정보를 가져오는 중…';
-  const { r, image } = await fetchApiDetail(it);
-  if (image) { deImages.unshift(image); renderDeImgs(); }
+  const { r, extra } = apiBaseInfo(it);
   closeModal('#apiBox');
+  const session = deSession;
   const cur = {};
   for (const [k, sel] of Object.entries(DE_FIELDS)) cur[k] = $(sel).value;
   cur.alias = deAlias;
   const { out, changed } = mergeOverwrite(cur, r);
   for (const [k, sel] of Object.entries(DE_FIELDS)) if (out[k] !== cur[k]) { $(sel).value = out[k] || ''; $(sel).classList.add('filled'); }
   deAlias = out.alias || '';
-  toast(`${changed}개 칸을 식약처 정보로 채웠어요. 원래 내용은 메모에 남겼어요`);
+  toast(`${changed}개 칸을 채웠어요. 사진·주의사항은 받는 대로 붙어요`);
+  apiExtras(extra).then(async ex => {
+    if (!ex.image && !Object.keys(ex.fields).length) return;
+    if (deSession === session && !$('#drugEdit').classList.contains('hidden')) {
+      // 아직 편집 중이면 화면에 바로 채우기
+      const cur2 = {}; for (const [k, sel] of Object.entries(DE_FIELDS)) cur2[k] = $(sel).value;
+      const out2 = applyExtrasTo(cur2, ex.fields);
+      for (const [k, sel] of Object.entries(DE_FIELDS)) if (out2[k] !== cur2[k]) { $(sel).value = out2[k] || ''; $(sel).classList.add('filled'); }
+      if (ex.image) { deImages.unshift(ex.image); renderDeImgs(); }
+      toast('사진·주의사항을 받아서 채웠어요');
+    } else if (deSaved[session]) {
+      // 이미 저장했으면 저장된 약에 덧붙이기
+      if (await patchSavedDrug(deSaved[session], ex)) toast('사진·주의사항을 받아서 약품정보에 붙였어요');
+    }
+  });
 });
 $('#deApiBtn').addEventListener('click', openApiSearch);
 
@@ -2367,14 +2407,15 @@ $('#bxStop').addEventListener('click', bxEnd);
 $('#bxList').addEventListener('click', async e => {
   const b = e.target.closest('[data-bi]'); if (!b || !bx) return;
   const it = bx.items[+b.dataset.bi]; const d = bx.list[bx.i];
-  $('#bxMsg').textContent = '저장하는 중…';
   try {
-    const { r, image } = await fetchApiDetail(it);
+    const { r, extra } = apiBaseInfo(it);
     const { out } = mergeOverwrite(d, r);
-    const item = { ...out, images: image ? [image, ...(d.images || [])] : d.images || [], updatedAt: Date.now() };
+    const item = { ...out, images: d.images || [], updatedAt: Date.now() };
     await dbPut('drugs', item);
     const k = state.drugs.findIndex(x => x.id === d.id); if (k >= 0) state.drugs[k] = item;
     bx.done++;
+    // 사진·주의사항은 뒤에서 받아 덧붙임 (기다리지 않고 다음 약으로)
+    apiExtras(extra).then(ex => patchSavedDrug(d.id, ex));
   } catch (err) { toast('저장하지 못했어요'); }
   bx.i++; bxShow();
 });
@@ -2805,7 +2846,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.7';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.8';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
