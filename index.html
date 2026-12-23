@@ -271,6 +271,29 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .paste-box .dv-links a{background:var(--bg,#fff)}
 .fld input.filled,.fld textarea.filled{border-color:var(--accent);background:var(--accent-weak)}
 #pasteBox,#apiBox{z-index:66}
+/* 카테고리 · 제목 · 표 */
+#catChips{flex-wrap:wrap;margin:10px 0 0}
+.chip small{opacity:.75;margin-left:3px}
+.card-title{font-size:16.5px;font-weight:700;margin:2px 0 4px;word-break:break-word}
+.cat-badge{display:inline-block;font-size:11.5px;font-weight:700;color:var(--accent);background:var(--accent-weak);border-radius:99px;padding:1px 8px;margin-right:6px}
+.ed-meta{display:flex;flex-direction:column;gap:8px;margin:4px 0 6px}
+.ed-cats{display:flex;gap:6px;flex-wrap:wrap}
+.ed-title{width:100%;border:0;border-bottom:1px solid var(--line);padding:8px 2px;font-size:18px;font-weight:700;outline:none;background:transparent;color:var(--text)}
+.ed-title:focus{border-color:var(--accent)}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tv-tbl,.ed-tbl{border-collapse:collapse;width:100%;font-size:14.5px}
+.tv-tbl th,.ed-tbl th{background:var(--surface);color:var(--muted);font-weight:600;font-size:12.5px;text-align:left;padding:6px 8px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.tv-tbl td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;min-width:64px}
+.ed-tbl td{border-top:1px solid var(--line);padding:0 4px;vertical-align:top;min-width:90px}
+.ed-tbl td:last-child{min-width:0;width:30px}
+.ed-tbl .ta{display:block;width:100%;border:0;outline:none;resize:none;font-size:15px;line-height:1.45;padding:7px 2px;background:none;color:var(--text)}
+.row-rm{width:28px;height:32px;display:grid;place-items:center;color:var(--muted);border-radius:8px}
+.add-row{color:var(--accent);font-weight:600;font-size:14px;padding:8px 2px}
+.blk-table{border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--surface-2,transparent)}
+.cat-row{display:flex;gap:4px;align-items:center;margin:6px 0}
+.cat-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px;outline:none;background:var(--bg,#fff);color:var(--text)}
+.radio-row{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px;font-size:14.5px}
+.radio-row label{display:flex;gap:8px;align-items:center}
 .bm-code{width:100%;height:76px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:var(--text);resize:none}
 .bm-steps{margin:6px 0 0;padding-left:20px;font-size:13.5px;color:var(--muted);line-height:1.7}
 .bm-link{display:inline-block;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff!important;font-weight:700;text-decoration:none;margin-top:6px}
@@ -349,6 +372,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 
   <main class="wrap">
     <section id="view-records">
+      <div class="chips" id="catChips"></div>
       <div id="recList"></div>
       <div id="recMore" class="more-sentinel"></div>
       <p id="recEmpty" class="empty hidden"></p>
@@ -405,6 +429,10 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   <div class="sheet-body" id="edBody">
     <div class="wrap">
       <div class="ed-when" id="edWhen"></div>
+      <div class="ed-meta">
+        <div class="ed-cats" id="edCats"></div>
+        <input class="ed-title" id="edTitleInput" placeholder="제목 (선택)" autocomplete="off">
+      </div>
       <div id="edBlocks"></div>
       <div class="ed-imgs" id="edImgs"></div>
     </div>
@@ -816,6 +844,7 @@ let settings = {
   pinHash: null, pinSalt: null, pinLen: 0, pinSetupDone: false,
   sqQ: null, sqHash: null, sqSalt: null,
   templates: clone(DEFAULT_TEMPLATES), termSort: 'freq', termView: 'tap', drugSort: 'abc',
+  categories: ['인계', '복약지도'], medMissing: 'keep',
 };
 try {
   const s = JSON.parse(localStorage.getItem('hm_settings') || '{}');
@@ -825,7 +854,7 @@ try {
 function saveSettings() { localStorage.setItem('hm_settings', JSON.stringify(settings)); }
 
 /* ───────── 상태 ───────── */
-const state = { records: [], terms: [], drugs: [], q: '', tq: '', pq: '', dq: '', dpq: '', fColor: '', fShape: '' };
+const state = { cat: '', records: [], terms: [], drugs: [], q: '', tq: '', pq: '', dq: '', dpq: '', fColor: '', fShape: '' };
 let tab = 'records';
 let recDirty = false;
 
@@ -833,9 +862,17 @@ let recDirty = false;
 function normRecord(r) {
   if (!Array.isArray(r.blocks)) { r.blocks = [{ type: 'text', text: r.text || '' }]; delete r.text; }
   r.images = r.images || [];
+  if (r.category == null) r.category = '인계';   // 카테고리가 생기기 전 기록은 인계로
+  if (r.title == null) r.title = '';
   return r;
 }
-const recordStrings = r => r.blocks.flatMap(b => b.type === 'text' ? [b.text] : b.fields.flatMap(f => [f.value]));
+const recordStrings = r => [r.title || ''].concat(r.blocks.flatMap(b => b.type === 'text' ? [b.text] : b.type === 'table' ? b.rows.flat() : b.fields.flatMap(f => [f.value])));
+const recCategory = r => r.category || '';
+function categoryList() {
+  const set = [...(settings.categories || [])].filter(Boolean);
+  for (const r of state.records) if (r.category && !set.includes(r.category)) set.push(r.category);
+  return set;
+}
 
 /* ───────── 용어 강조 · 사용 횟수 ───────── */
 let termRe = null;
@@ -966,14 +1003,29 @@ let recFiltered = [], recShown = 0, lastKey = '';
 function renderRecords() {
   $('#recList').innerHTML = '';
   const q = state.q.trim().toLowerCase();
-  recFiltered = q ? state.records.filter(r => recordStrings(r).some(s => (s || '').toLowerCase().includes(q)) || r.blocks.some(b => b.type === 'form' && b.name.toLowerCase().includes(q))) : state.records;
+  renderCatChips();
+  const base = state.cat ? state.records.filter(r => recCategory(r) === state.cat) : state.records;
+  recFiltered = q ? base.filter(r => recordStrings(r).some(s => (s || '').toLowerCase().includes(q)) || r.blocks.some(b => (b.type === 'form' || b.type === 'table') && (b.name || '').toLowerCase().includes(q))) : base;
   recShown = 0; lastKey = '';
   const empty = $('#recEmpty');
   empty.classList.toggle('hidden', recFiltered.length > 0);
-  empty.innerHTML = q ? '검색 결과가 없어요.' : '아직 기록이 없어요.<br>아래 + 버튼으로 첫 인계 메모를 남겨 보세요.';
+  empty.innerHTML = q ? '검색 결과가 없어요.' : state.cat ? `'${esc(state.cat)}' 기록이 없어요.` + (state.cat === '복약지도' ? '<br>설정 → 복약지도 엑셀 불러오기로 한 번에 넣을 수 있어요.' : '') : '아직 기록이 없어요.<br>아래 + 버튼으로 첫 인계 메모를 남겨 보세요.';
   appendRecords();
   updateCount();
 }
+function renderCatChips() {
+  const cats = categoryList();
+  const box = $('#catChips');
+  if (cats.length < 2 && !state.records.some(r => r.category)) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const cnt = c => state.records.filter(r => recCategory(r) === c).length;
+  box.innerHTML = `<button class="chip ${state.cat ? '' : 'on'}" data-cat="">전체<small>${state.records.length}</small></button>` +
+    cats.map(c => `<button class="chip ${state.cat === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}<small>${cnt(c)}</small></button>`).join('');
+}
+$('#catChips').addEventListener('click', e => {
+  const c = e.target.closest('[data-cat]'); if (!c) return;
+  state.cat = c.dataset.cat; renderRecords(); window.scrollTo(0, 0);
+});
 function appendRecords() {
   const frag = document.createDocumentFragment();
   const end = Math.min(recFiltered.length, recShown + PAGE);
@@ -1000,6 +1052,12 @@ new IntersectionObserver(es => {
 
 function blockHTML(b) {
   if (b.type === 'text') return b.text ? `<div class="card-text">${renderText(b.text)}</div>` : '';
+  if (b.type === 'table') {
+    const rows = b.rows.filter(r => r.some(c => (c || '').trim()));
+    return `<div class="fv">${b.name ? `<div class="fv-head">${esc(b.name)}</div>` : ''}<div class="tbl-wrap"><table class="tv-tbl"><thead><tr>${b.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+      (rows.length ? rows.map(r => `<tr>${b.cols.map((c, i) => `<td>${renderText(r[i] || '')}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${b.cols.length}" class="fv-empty">비어 있는 표</td></tr>`) +
+      '</tbody></table></div></div>';
+  }
   const rows = b.fields.filter(f => (f.value || '').trim());
   return `<div class="fv"><div class="fv-head">${esc(b.name)}</div>` +
     (rows.length ? rows.map(f => `<div class="fv-row"><b>${esc(f.label)}</b><div>${renderText(f.value)}</div></div>`).join('') : '<div class="fv-empty">비어 있는 서식</div>') +
@@ -1009,6 +1067,7 @@ function recordWeight(r) {
   let lines = 0;
   for (const b of r.blocks) {
     if (b.type === 'text') lines += (b.text || '').split('\n').length + Math.floor((b.text || '').length / 40);
+    else if (b.type === 'table') lines += 2 + b.rows.length * 1.3;
     else lines += 1.5 + b.fields.filter(f => (f.value || '').trim()).reduce((n, f) => n + f.value.split('\n').length + Math.floor(f.value.length / 30), 0);
   }
   return lines;
@@ -1019,7 +1078,8 @@ function cardEl(r) {
   const long = recordWeight(r) > 16;
   const edited = r.updatedAt && r.updatedAt - r.createdAt > 60000;
   el.innerHTML =
-    `<div class="card-meta"><span>${timeLabel(r.createdAt)}</span>${edited ? `<span>수정 ${ymd(r.updatedAt).slice(5)} ${timeLabel(r.updatedAt)}</span>` : ''}</div>` +
+    `<div class="card-meta"><span>${r.category ? `<span class="cat-badge">${esc(r.category)}</span>` : ''}${timeLabel(r.createdAt)}</span>${edited ? `<span>수정 ${ymd(r.updatedAt).slice(5)} ${timeLabel(r.updatedAt)}</span>` : ''}</div>` +
+    (r.title ? `<div class="card-title">${esc(r.title)}</div>` : '') +
     `<div class="card-body${long ? ' clamp' : ''}">${r.blocks.map(blockHTML).join('')}</div>` +
     (long ? '<button class="more" data-act="expand">펼치기</button>' : '') +
     (r.images.length ? `<div class="thumbs">${r.images.map((im, i) => `<img src="${imgURL(im)}" data-act="view" data-idx="${i}" alt="첨부 사진 ${i + 1}" loading="lazy">`).join('')}</div>` : '') +
@@ -1056,7 +1116,7 @@ $('#recList').addEventListener('click', async e => {
 let ed = null;
 let lastField = null;
 let suppressLockUntil = 0;
-const edSnapshot = () => JSON.stringify(ed.blocks) + '|' + ed.images.map(i => i.id).join(',');
+const edSnapshot = () => JSON.stringify([ed.category, ed.title, ed.blocks]) + '|' + ed.images.map(i => i.id).join(',');
 
 function markEditing() {
   $$('.card.editing').forEach(c => c.classList.remove('editing'));
@@ -1073,11 +1133,16 @@ function openEditor(r, mode) {
     id: mode === 'edit' ? r.id : uid(),
     createdAt: mode === 'edit' ? r.createdAt : now,
     blocks: r ? clone(r.blocks) : [{ type: 'text', text: '' }],
+    category: r ? r.category || '' : (state.cat || (settings.categories || [])[0] || ''),
+    title: r ? r.title || '' : '',
+    importKey: mode === 'edit' && r ? r.importKey || '' : '',
     images: (r ? r.images : []).map(im => mode === 'dup' ? { ...im, id: uid() } : im),
   };
   if (!ed.blocks.length) ed.blocks.push({ type: 'text', text: '' });
   $('#edTitle').textContent = mode === 'edit' ? '기록 편집' : mode === 'dup' ? '복제한 기록' : '새 기록';
   $('#edWhen').textContent = mode === 'edit' ? fullDT(r.createdAt) + ' 작성' : mode === 'dup' ? `${fullDT(r.createdAt)} 기록을 복제했어요. 저장하면 새 기록으로 남아요.` : fullDT(now);
+  $('#edTitleInput').value = ed.title;
+  renderEdCats();
   ed.orig = edSnapshot();
   lastField = null;
   $('#editor').classList.remove('hidden');
@@ -1086,6 +1151,16 @@ function openEditor(r, mode) {
   $('#edBody').scrollTop = 0;
   if (mode === 'new') { const ta = $('#edBlocks .ta'); if (ta) ta.focus(); }
 }
+function renderEdCats() {
+  const cats = categoryList();
+  if (ed.category && !cats.includes(ed.category)) cats.push(ed.category);
+  $('#edCats').innerHTML = cats.map(c => `<button class="chip ${ed.category === c ? 'on' : ''}" data-ecat="${esc(c)}" type="button">${esc(c)}</button>`).join('');
+}
+$('#edCats').addEventListener('click', e => {
+  const c = e.target.closest('[data-ecat]'); if (!c || !ed) return;
+  ed.category = ed.category === c.dataset.ecat ? '' : c.dataset.ecat; renderEdCats();
+});
+$('#edTitleInput').addEventListener('input', e => { if (ed) ed.title = e.target.value; });
 function closeEditor() { $('#editor').classList.add('hidden'); document.body.classList.remove('noscroll'); ed = null; lastField = null; markEditing(); }
 
 function renderBlocks() {
@@ -1095,6 +1170,11 @@ function renderBlocks() {
     if (b.type === 'text') {
       return `<div class="blk blk-text ${n > 1 ? 'multi' : 'solo'}">${n > 1 ? ctl : ''}<textarea class="ta" data-b="${i}" rows="2" placeholder="${n > 1 ? '메모' : '인계 내용을 자유롭게 적어 주세요.\n아래 [서식]으로 입력칸이 있는 틀을 넣을 수 있어요.'}">${esc(b.text)}</textarea></div>`;
     }
+    if (b.type === 'table') {
+      return `<div class="blk blk-table"><div class="blk-head"><span>${esc(b.name || '표')}</span>${ctl}</div><div class="tbl-wrap"><table class="ed-tbl"><thead><tr>${b.cols.map(c => `<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>` +
+        b.rows.map((r, ri) => `<tr>${b.cols.map((c, ci) => `<td><textarea class="ta" rows="1" data-b="${i}" data-r="${ri}" data-c="${ci}" aria-label="${esc(c)}">${esc(r[ci] || '')}</textarea></td>`).join('')}<td><button class="row-rm" data-rmrow="${ri}" data-b="${i}" aria-label="줄 지우기">${I.x16}</button></td></tr>`).join('') +
+        `</tbody></table></div><button class="add-row" data-addrow="${i}" type="button">+ 줄 추가</button></div>`;
+    }
     return `<div class="blk blk-form"><div class="blk-head"><span>${esc(b.name)}</span>${ctl}</div>` +
       b.fields.map((f, j) => `<div class="ff"><span>${esc(f.label)}</span><textarea class="ta" rows="1" data-b="${i}" data-f="${j}" aria-label="${esc(f.label)}">${esc(f.value)}</textarea><button class="ff-rm" data-rmf="${j}" data-b="${i}" aria-label="${esc(f.label)} 칸 지우기">${I.x16}</button></div>`).join('') + '</div>';
   }).join('');
@@ -1103,11 +1183,25 @@ function renderBlocks() {
 $('#edBlocks').addEventListener('input', e => {
   const ta = e.target.closest('.ta'); if (!ta || !ed) return;
   const b = ed.blocks[+ta.dataset.b];
-  if (ta.dataset.f != null) b.fields[+ta.dataset.f].value = ta.value; else b.text = ta.value;
+  if (ta.dataset.r != null) b.rows[+ta.dataset.r][+ta.dataset.c] = ta.value;
+  else if (ta.dataset.f != null) b.fields[+ta.dataset.f].value = ta.value; else b.text = ta.value;
   autosize(ta);
 });
 $('#edBlocks').addEventListener('focusin', e => { if (e.target.classList.contains('ta')) lastField = e.target; });
 $('#edBlocks').addEventListener('click', async e => {
+  const ar = e.target.closest('[data-addrow]');
+  if (ar) {
+    const b = ed.blocks[+ar.dataset.addrow]; b.rows.push(b.cols.map(() => ''));
+    renderBlocks();
+    const ta = $(`#edBlocks .ta[data-b="${ar.dataset.addrow}"][data-r="${b.rows.length - 1}"][data-c="0"]`); if (ta) { ta.focus(); lastField = ta; }
+    return;
+  }
+  const rr = e.target.closest('[data-rmrow]');
+  if (rr) {
+    const b = ed.blocks[+rr.dataset.b], row = b.rows[+rr.dataset.rmrow];
+    if (row.some(c => (c || '').trim()) && !(await ask('이 줄을 지울까요?', '지우기', true))) return;
+    b.rows.splice(+rr.dataset.rmrow, 1); lastField = null; renderBlocks(); return;
+  }
   const mv = e.target.closest('[data-mv]');
   if (mv) {
     const i = +mv.dataset.b, j = i + +mv.dataset.mv;
@@ -1126,7 +1220,7 @@ $('#edBlocks').addEventListener('click', async e => {
   const rm = e.target.closest('[data-rmb]');
   if (rm) {
     const i = +rm.dataset.rmb, b = ed.blocks[i];
-    const filled = b.type === 'text' ? b.text.trim() : b.fields.some(f => f.value.trim());
+    const filled = b.type === 'text' ? b.text.trim() : b.type === 'table' ? b.rows.some(r => r.some(c => (c || '').trim())) : b.fields.some(f => f.value.trim());
     if (filled && !(await ask(b.type === 'text' ? '이 메모 칸을 지울까요?' : `'${b.name}' 서식을 지울까요?`, '지우기', true))) return;
     ed.blocks.splice(i, 1); lastField = null; renderBlocks();
   }
@@ -1157,12 +1251,16 @@ $('#edCancel').addEventListener('click', async () => {
   closeEditor();
 });
 $('#edSave').addEventListener('click', async () => {
-  let blocks = ed.blocks.map(b => b.type === 'text' ? { type: 'text', text: b.text.replace(/\s+$/, '') } : { type: 'form', name: b.name, fields: b.fields.map(f => ({ label: f.label, value: f.value.replace(/\s+$/, '') })) });
-  blocks = blocks.filter(b => b.type === 'form' || b.text.trim());
-  const hasContent = blocks.some(b => b.type === 'text' || b.fields.some(f => f.value.trim()));
+  let blocks = ed.blocks.map(b => b.type === 'text' ? { type: 'text', text: b.text.replace(/\s+$/, '') }
+    : b.type === 'table' ? { type: 'table', name: b.name, cols: b.cols, rows: b.rows.map(r => b.cols.map((c, i) => String(r[i] || '').trim())).filter(r => r.some(Boolean)) }
+    : { type: 'form', name: b.name, fields: b.fields.map(f => ({ label: f.label, value: f.value.replace(/\s+$/, '') })) });
+  blocks = blocks.filter(b => b.type !== 'text' || b.text.trim());
+  const title = ed.title.trim();
+  const hasContent = !!title || blocks.some(b => b.type === 'text' || (b.type === 'table' ? b.rows.length : b.fields.some(f => f.value.trim())));
   if (!hasContent && !ed.images.length) { toast('내용을 입력하거나 사진을 추가해 주세요'); return; }
   const mode = ed.mode, now = Date.now();
-  const rec = { id: ed.id, createdAt: mode === 'edit' ? ed.createdAt : now, updatedAt: mode === 'edit' ? now : null, blocks, images: ed.images };
+  const rec = { id: ed.id, createdAt: mode === 'edit' ? ed.createdAt : now, updatedAt: mode === 'edit' ? now : null, category: ed.category || '', title, blocks, images: ed.images };
+  if (ed.importKey) rec.importKey = ed.importKey;
   try { await dbPut('records', rec); }
   catch (err) { toast('저장하지 못했어요. 저장공간을 확인해 주세요'); return; }
   const i = state.records.findIndex(x => x.id === rec.id);
@@ -1217,7 +1315,7 @@ $('#pickList').addEventListener('click', e => {
 function insertWord(word) {
   let ta = lastField && lastField.isConnected ? lastField : null;
   if (!ta) {
-    const texts = $$('#edBlocks .ta:not([data-f])');
+    const texts = $$('#edBlocks .ta:not([data-f]):not([data-r])');
     ta = texts[texts.length - 1];
     if (!ta) { addBlock({ type: 'text', text: '' }); ta = lastField; }
   }
@@ -1918,6 +2016,181 @@ $('#apiList').addEventListener('click', async e => {
   applyFields(r);
 });
 $('#deApiBtn').addEventListener('click', openApiSearch);
+/* ───────── 엑셀(.xlsx) · CSV 읽기 (외부 라이브러리 없이) ───────── */
+async function inflateRaw(u8) {
+  const ds = new DecompressionStream('deflate-raw');
+  const stream = new Blob([u8]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function unzipEntries(buf, want) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('엑셀 파일 형식이 아니에요');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const out = {};
+  const dec = new TextDecoder();
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (!want(name)) continue;
+    const lnlen = dv.getUint16(lho + 26, true), lxlen = dv.getUint16(lho + 28, true);
+    const data = u8.subarray(lho + 30 + lnlen + lxlen, lho + 30 + lnlen + lxlen + csize);
+    out[name] = dec.decode(method === 0 ? data : await inflateRaw(data));
+  }
+  return out;
+}
+const xmlDoc = s => new DOMParser().parseFromString(s, 'application/xml');
+const colIndex = ref => { const m = /^([A-Z]+)/.exec(ref); let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+const rowIndex = ref => +(/(\d+)$/.exec(ref)[1]) - 1;
+async function readXlsx(buf) {
+  const files = await unzipEntries(buf, n => /^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/.test(n));
+  const ss = [];
+  if (files['xl/sharedStrings.xml']) {
+    for (const si of xmlDoc(files['xl/sharedStrings.xml']).getElementsByTagName('si')) {
+      ss.push([...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
+    }
+  }
+  // 첫 번째 시트 찾기
+  let sheetPath = null;
+  try {
+    const wb = xmlDoc(files['xl/workbook.xml']);
+    const first = wb.getElementsByTagName('sheet')[0];
+    const rid = first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    for (const rel of xmlDoc(files['xl/_rels/workbook.xml.rels']).getElementsByTagName('Relationship')) {
+      if (rel.getAttribute('Id') === rid) { sheetPath = 'xl/' + rel.getAttribute('Target').replace(/^\/?xl\//, '').replace(/^\//, ''); break; }
+    }
+  } catch (e) {}
+  if (!sheetPath || !files[sheetPath]) sheetPath = Object.keys(files).filter(k => /worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
+  if (!sheetPath) throw new Error('시트를 찾지 못했어요');
+  const doc = xmlDoc(files[sheetPath]);
+  const grid = [];
+  for (const c of doc.getElementsByTagName('c')) {
+    const ref = c.getAttribute('r'); if (!ref) continue;
+    const t = c.getAttribute('t'); const v = c.getElementsByTagName('v')[0];
+    let val = '';
+    if (t === 's') val = v ? ss[+v.textContent] || '' : '';
+    else if (t === 'inlineStr') val = [...c.getElementsByTagName('t')].map(x => x.textContent).join('');
+    else val = v ? v.textContent : '';
+    const r = rowIndex(ref), ci = colIndex(ref);
+    (grid[r] = grid[r] || [])[ci] = String(val).trim();
+  }
+  // 병합된 칸: 왼쪽 위 값을 나머지 칸에도 채움
+  for (const mc of doc.getElementsByTagName('mergeCell')) {
+    const [a, b] = (mc.getAttribute('ref') || '').split(':'); if (!a || !b) continue;
+    const r1 = rowIndex(a), c1 = colIndex(a), r2 = rowIndex(b), c2 = colIndex(b);
+    const v = (grid[r1] || [])[c1] || '';
+    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) (grid[r] = grid[r] || [])[c] = v;
+  }
+  return [...grid].map(r => Array.from(r || [], x => x || ''));
+}
+function readCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  const sep = (text.split('\n')[0].match(/\t/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? '\t' : ',';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === sep) { row.push(cur.trim()); cur = ''; }
+    else if (ch === '\n') { row.push(cur.trim()); rows.push(row); row = []; cur = ''; }
+    else if (ch !== '\r') cur += ch;
+  }
+  if (cur || row.length) { row.push(cur.trim()); rows.push(row); }
+  return rows;
+}
+async function readSheetFile(file) {
+  const name = (file.name || '').toLowerCase();
+  if (/\.(csv|tsv|txt)$/.test(name)) {
+    const buf = await file.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (text.includes('\uFFFD')) { try { text = new TextDecoder('euc-kr').decode(buf); } catch (e) {} }
+    return readCsv(text.replace(/^\uFEFF/, ''));
+  }
+  if (/\.xls$/.test(name)) throw new Error('예전 엑셀 형식(.xls)은 읽을 수 없어요. 엑셀에서 "다른 이름으로 저장 → .xlsx"로 저장해 주세요');
+  return readXlsx(await file.arrayBuffer());
+}
+/* 복약지도 표 해석: 머리글 줄을 찾고 환자별로 묶음 */
+const MED_HEAD = { room: /^(호수|호실|병실|호)$/, name: /^(성명|이름|환자명|환자)$/, drug: /^(약이름|약품명|약명|약품|약)$/, treat: /^(치료명|효능|효능효과|적응증|분류)$/, store: /^(보관|보관방법|보관법)$/ };
+function parseMedTable(rows) {
+  const norm = s => String(s || '').replace(/\s+/g, '');
+  const hi = rows.findIndex(r => r && r.some(c => MED_HEAD.drug.test(norm(c))));
+  if (hi < 0) throw new Error('"약이름" 머리글을 찾지 못했어요');
+  const head = rows[hi].map(c => String(c || '').trim());
+  const idx = k => head.findIndex(h => MED_HEAD[k].test(norm(h)));
+  const iRoom = idx('room'), iName = idx('name'), iDrug = idx('drug'), iTreat = idx('treat'), iStore = idx('store');
+  const colIdx = head.map((h, i) => i).filter(i => i !== iRoom && i !== iName && head[i]);
+  const cols = colIdx.map(i => head[i]);
+  const groups = new Map(); let room = '', pname = '';
+  const drugs = new Map();
+  for (const r of rows.slice(hi + 1)) {
+    if (!r || !r.some(c => String(c || '').trim())) continue;
+    const nr = iRoom >= 0 ? String(r[iRoom] || '').trim() : '', nn = iName >= 0 ? String(r[iName] || '').trim() : '';
+    if (nr) room = nr;
+    if (nn) pname = nn;
+    const cells = colIdx.map(i => String(r[i] || '').trim());
+    if (!cells.some(Boolean)) continue;
+    const key = room + '|' + pname;
+    if (!groups.has(key)) groups.set(key, { room, name: pname, rows: [] });
+    groups.get(key).rows.push(cells);
+    const dn = String(r[iDrug] || '').trim();
+    if (dn && !drugs.has(dn)) drugs.set(dn, { name: dn, treat: iTreat >= 0 ? String(r[iTreat] || '').trim() : '', store: iStore >= 0 ? String(r[iStore] || '').trim() : '' });
+  }
+  return { cols, patients: [...groups.values()].filter(g => g.name || g.room), drugs: [...drugs.values()] };
+}
+
+async function importMedSheet(file) {
+  let parsed;
+  try { parsed = parseMedTable(await readSheetFile(file)); }
+  catch (e) { toast('엑셀을 읽지 못했어요. ' + e.message); return; }
+  const { cols, patients, drugs } = parsed;
+  if (!patients.length) { toast('환자 줄을 찾지 못했어요. 호수·성명 칸을 확인해 주세요'); return; }
+  const CAT = '복약지도';
+  const keyOf = p => 'med:' + p.room + '|' + p.name;
+  const titleOf = p => p.name ? (p.room ? `${p.name}(${p.room})` : p.name) : `${p.room}호`;
+  const existing = state.records.filter(r => r.category === CAT);
+  const findOld = p => existing.find(r => r.importKey === keyOf(p)) || existing.find(r => r.title === titleOf(p));
+  const matched = new Set();
+  let nNew = 0, nRep = 0;
+  for (const p of patients) { const o = findOld(p); if (o) { matched.add(o.id); nRep++; } else nNew++; }
+  const missing = existing.filter(r => !matched.has(r.id) && r.importKey);
+  const delMissing = settings.medMissing === 'delete' && missing.length > 0;
+  const haveDrug = new Set(state.drugs.map(d => d.name.toLowerCase()));
+  const haveShort = new Set(state.drugs.map(d => drugShort(d.name).toLowerCase()).filter(Boolean));
+  const newDrugs = drugs.filter(d => !haveDrug.has(d.name.toLowerCase()) && !haveShort.has(drugShort(d.name).toLowerCase()) && !haveShort.has(d.name.toLowerCase()));
+  const msg = `환자 ${patients.length}명의 복약지도 기록을 불러올까요?\n· 새로 만듦 ${nNew}명 · 새 내용으로 바꿈 ${nRep}명` +
+    (missing.length ? `\n· 엑셀에 없는 환자 ${missing.length}명: ${delMissing ? '지움' : '그대로 둠'}` : '') +
+    `\n· 약품정보에 새 약 ${newDrugs.length}개 추가 (있는 약은 건너뜀)` +
+    (delMissing ? `\n\n지워지는 기록: ${missing.slice(0, 6).map(r => r.title || '(제목 없음)').join(', ')}${missing.length > 6 ? ' 외' : ''}` : '');
+  if (!(await ask(msg, '불러오기', delMissing))) return;
+  const now = Date.now();
+  const recs = patients.map((p, i) => {
+    const old = findOld(p);
+    return { id: old ? old.id : uid(), createdAt: now - i, updatedAt: null, category: CAT, title: titleOf(p), importKey: keyOf(p),
+      blocks: [{ type: 'table', name: '복약지도', cols, rows: p.rows }], images: old ? old.images || [] : [] };
+  });
+  try {
+    await dbPutMany('records', recs);
+    if (delMissing) await tx('records', 'readwrite', st => { missing.forEach(r => st.delete(r.id)); });
+    const drugItems = newDrugs.map(d => ({ id: uid(), name: d.name, ingr: '', pron: [drugShort(d.name)].filter(x => /[가-힣]/.test(x)).join(''), cls: d.treat, strength: '', route: '',
+      color: '', shape: '', imprint: '', caution: '', memo: [d.store && '보관: ' + d.store, '복약지도 엑셀에서 추가'].filter(Boolean).join('\n'), link: '', images: [], updatedAt: now }));
+    if (drugItems.length) { await dbPutMany('drugs', drugItems); state.drugs.push(...drugItems); }
+    const ids = new Set(recs.map(r => r.id)), delIds = new Set(delMissing ? missing.map(r => r.id) : []);
+    state.records = state.records.filter(r => !ids.has(r.id) && !delIds.has(r.id)).concat(recs).sort((a, b) => b.createdAt - a.createdAt);
+    if (delMissing) missing.forEach(releaseImgs);
+    if (!(settings.categories || []).includes(CAT)) { settings.categories = [...(settings.categories || []), CAT]; saveSettings(); }
+    buildDrugRegex(); computeCounts();
+    state.cat = CAT; state.q = '';
+    setTab('records'); renderRecords();
+    toast(`복약지도 ${recs.length}명, 새 약 ${drugItems.length}개를 불러왔어요`);
+    requestPersist();
+  } catch (e) { toast('저장하지 못했어요. ' + e.message); }
+}
+
 function bookmarkletCode() {
   const app = location.origin + location.pathname.replace(/index\.html$/, '');
   return "javascript:(function(){var t=(document.body.innerText||document.body.textContent||'').replace(/\\n{3,}/g,'\\n\\n').slice(0,15000);"
@@ -2076,7 +2349,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.2';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.3';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -2158,6 +2431,21 @@ function renderSettings() {
       <button class="set-btn" data-s="pinOff">PIN 잠금 끄기</button>`
       : '<button class="set-btn" data-s="pinOn">PIN 설정</button>'}
   </section>
+  <section class="set"><h3>카테고리</h3>
+    <p class="hint">기록을 나누는 이름이에요. 기록 목록 위에서 카테고리별로 걸러 볼 수 있어요.</p>
+    <div id="catEdit">${(settings.categories || []).map((c, i) => `<div class="cat-row"><input value="${esc(c)}" data-ci="${i}" autocomplete="off"><button class="row-rm" data-s="catDel" data-ci="${i}" aria-label="카테고리 지우기">${I.x16}</button></div>`).join('')}</div>
+    <div class="row-btns" style="margin-top:6px"><button class="btn" data-s="catAdd">+ 추가</button><button class="btn primary" data-s="catSave">저장</button></div>
+  </section>
+  <section class="set"><h3>복약지도 엑셀 불러오기</h3>
+    <p class="hint">호수 · 성명 · 약이름 · 치료명 · 해당환자 · 보관 칸이 있는 엑셀(.xlsx)이나 CSV를 고르면, 환자마다 <b>복약지도</b> 기록(제목: 이름(호수))을 표로 만들고 약은 약품정보에 추가해요. 같은 환자의 복약지도 기록은 새 내용으로 바뀌어요.</p>
+    <div class="fld" style="margin:6px 0 0">새 엑셀에 없는 환자의 복약지도 기록은</div>
+    <div class="radio-row">
+      <label><input type="radio" name="medMissing" value="keep" ${settings.medMissing !== 'delete' ? 'checked' : ''}> 그대로 두기</label>
+      <label><input type="radio" name="medMissing" value="delete" ${settings.medMissing === 'delete' ? 'checked' : ''}> 지우기 (불러오기 전에 확인)</label>
+    </div>
+    <div class="row-btns"><button class="btn primary" data-s="medImport">엑셀 파일 고르기</button></div>
+    <input type="file" id="medFile" accept=".xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+  </section>
   <section class="set"><h3>서식</h3>
     <p class="hint">작성 화면의 [서식] 버튼으로 불러오는 입력 틀이에요. 눌러서 항목을 고칠 수 있어요.</p>
     ${settings.templates.map((t, i) => `<button class="set-btn" data-s="tpl" data-ti="${i}">${esc(t.name)}<small>항목 ${t.fields.length}개</small></button>`).join('')}
@@ -2218,6 +2506,8 @@ function renderSettings() {
     <p class="ver">인계 메모 ${APP_VER}</p>
   </section>`;
   const bl = $('#bmLink'); if (bl) bl.setAttribute('href', bookmarkletCode());
+  $$('input[name="medMissing"]').forEach(r => r.addEventListener('change', () => { settings.medMissing = r.value; saveSettings(); }));
+  $('#medFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importMedSheet(f); });
   $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
   if (navigator.storage && navigator.storage.estimate) {
     navigator.storage.estimate().then(est => { const u = $('#usage'); if (u) u.textContent = `기록 ${state.records.length}개 · 사용 중 약 ${fmtBytes(est.usage || 0)}`; }).catch(() => {});
@@ -2243,6 +2533,37 @@ $('#view-settings').addEventListener('click', async e => {
       settings.templates.push(...add); saveSettings(); renderSettings(); toast(`서식 ${add.length}개를 넣었어요`);
       break;
     }
+    case 'catAdd': {
+      settings.categories = $$('#catEdit input').map(i => i.value.trim()).filter(Boolean);
+      settings.categories.push('');
+      renderSettings();
+      const ins = $$('#catEdit input'); ins[ins.length - 1].focus();
+      break;
+    }
+    case 'catDel': {
+      const list = $$('#catEdit input').map(i => i.value.trim());
+      const name = list[+b.dataset.ci];
+      const used = state.records.filter(r => r.category === name).length;
+      if (used && !(await ask(`'${name}' 카테고리를 목록에서 뺄까요?\n이 카테고리의 기록 ${used}개는 지워지지 않고 그대로 남아요.`, '빼기'))) break;
+      list.splice(+b.dataset.ci, 1);
+      settings.categories = list.filter(Boolean); saveSettings(); renderSettings(); renderRecords();
+      break;
+    }
+    case 'catSave': {
+      const old = settings.categories || [];
+      const list = $$('#catEdit input').map(i => i.value.trim());
+      // 이름을 바꾼 카테고리는 기존 기록에도 반영
+      const renames = [];
+      list.forEach((n, i) => { if (n && old[i] && n !== old[i] && !list.includes(old[i])) renames.push([old[i], n]); });
+      const changed = [];
+      for (const [from, to] of renames) for (const r of state.records) if (r.category === from) { r.category = to; changed.push(r); }
+      if (changed.length) await dbPutMany('records', changed);
+      if (renames.some(([f]) => state.cat === f)) state.cat = renames.find(([f]) => state.cat === f)[1];
+      settings.categories = [...new Set(list.filter(Boolean))]; saveSettings(); renderSettings(); renderRecords();
+      toast(changed.length ? `저장했어요 (기록 ${changed.length}개 카테고리 이름도 바꿈)` : '저장했어요');
+      break;
+    }
+    case 'medImport': $('#medFile').click(); break;
     case 'bmCopy': {
       const code = bookmarkletCode();
       try { await navigator.clipboard.writeText(code); toast('복사했어요. 북마크 URL 칸에 붙여 넣으세요'); }
@@ -2335,7 +2656,7 @@ async function importBackup(file) {
     for (const r of newR) {
       const images = [];
       for (const im of r.images || []) images.push({ id: im.id || uid(), w: im.w, h: im.h, blob: await (await fetch(im.data)).blob() });
-      recs.push(normRecord({ id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt || null, blocks: r.blocks, text: r.text, images }));
+      recs.push(normRecord({ id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt || null, category: r.category || '', title: r.title || '', importKey: r.importKey, blocks: r.blocks, text: r.text, images }));
     }
     const terms = newT.map(t => ({ id: t.id, term: t.term, pron: t.pron || '', full: t.full || '', ko: t.ko || '' }));
     const drugs = [];

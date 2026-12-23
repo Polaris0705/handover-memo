@@ -1,7 +1,7 @@
 // 인계 메모 서비스 워커: 앱 파일을 캐시해 오프라인에서도 열리게 합니다.
 // 앱을 수정해서 다시 올릴 때는 아래 VER와 index.html의 APP_VER를 같이 올려 주세요 (예: v1.5 → v1.6).
 // 그러면 앱을 쓰는 사람 화면 위쪽에 "새 버전이 있어요 · 업데이트" 알림이 뜹니다.
-const VER = 'v2.2';
+const VER = 'v2.3';
 const CACHE = 'handover-memo-' + VER;
 const ASSETS = [
   './',
