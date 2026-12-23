@@ -2654,7 +2654,8 @@ function parseMedTable(rows) {
     if (dn && !drugs.has(dn)) drugs.set(dn, { name: dn, treat: iTreat >= 0 ? String(r[iTreat] || '').trim() : '', store: iStore >= 0 ? String(r[iStore] || '').trim() : '' });
   }
   entries.forEach(e => { const t = { cols, rows: [e.cells] }; fixTableDates(t); e.cells = t.rows[0]; });
-  return { cols, entries, roster, drugs: [...drugs.values()] };
+  const ci = i => colIdx.indexOf(i);
+  return { cols, entries, roster, drugs: [...drugs.values()], role: { drug: ci(iDrug), treat: ci(iTreat), store: ci(iStore) } };
 }
 /* 해당환자 이름 확인 창: 동명이인은 호수 고르기, 못 찾은 이름은 호수 입력 */
 function resolveNames(items) {
@@ -2682,7 +2683,7 @@ async function importMedSheet(file) {
   let parsed;
   try { parsed = parseMedTable(await readSheetFile(file)); }
   catch (e) { toast('엑셀을 읽지 못했어요. ' + e.message); return; }
-  const { cols, entries, roster, drugs } = parsed;
+  const { cols, entries, roster, drugs, role } = parsed;
   if (!entries.length) { toast('약 줄을 찾지 못했어요. 엑셀 내용을 확인해 주세요'); return; }
   const CAT = MED_CAT;
   // 이름 → 호수 목록 (엑셀 호수·성명 칸 + 이미 있는 약물처방 기록 제목)
@@ -2695,6 +2696,12 @@ async function importMedSheet(file) {
     if (r.category !== CAT) continue;
     const m = /^(.+?)\(([^()]+)\)$/.exec(r.title || '');
     if (m && !xlNames.has(nk(m[1]))) addRoom(m[2].trim(), m[1].trim());
+    // 약 기준 기록: 처방기록 표의 환자명(호수) 칸에서
+    for (const b of r.blocks || []) {
+      if (b.type !== 'table') continue;
+      const wi = (b.cols || []).indexOf('환자명(호수)'); if (wi < 0) continue;
+      for (const row of b.rows || []) { const w = /^(.+?)\(([^()]+)\)$/.exec(String(row[wi] || '').trim()); if (w && !xlNames.has(nk(w[1]))) addRoom(w[2].trim(), w[1].trim()); }
+    }
   }
   // 이름만 있고 호수도 있는 경우(엑셀 쪽) 빈 호수는 후보에서 뺌
   for (const v of rooms.values()) if (v.set.size > 1) v.set.delete('');
@@ -2719,59 +2726,80 @@ async function importMedSheet(file) {
     if (cand.length === 1) return [[cand[0], info.name]];
     return (picked.get(w) || picked.get([...picked.keys()].find(k => nk(k) === nk(w))) || []).map(rm => [rm, w]);
   };
-  // 환자별로 묶기 (그 줄 환자 + 해당환자, 같은 줄에서 겹치면 한 번만)
+  // 약별로 묶기: 줄마다 [그 줄 환자 + 해당환자] 한 명씩 처방기록 한 줄
+  // 열 순서: 날짜 칸들 → 환자명(호수) → 나머지 (약이름 제외, 치료명은 약마다 하나면 위에 한 줄로)
+  const dateCi = cols.map((c, i) => i).filter(i => DATE_HEAD.test(cols[i]) && i !== role.drug);
+  const restCi = cols.map((c, i) => i).filter(i => i !== role.drug && i !== role.treat && !dateCi.includes(i));
   const groups = new Map();
+  const drugKey = e => (e.drug || '').trim() || '(약 이름 없음)';
   for (const e of entries) {
     const tg = [];
     if (e.name || e.room) tg.push([e.room, e.name]);
     for (const w of e.who) tg.push(...targetsOf(w));
-    const seen = new Set();
+    const dn = drugKey(e), gk = nk(dn);
+    if (!groups.has(gk)) groups.set(gk, { drug: dn, treats: new Set(), lines: [], seen: new Set() });
+    const g = groups.get(gk);
+    if (role.treat >= 0 && e.cells[role.treat]) g.treats.add(e.cells[role.treat]);
     for (const [rm, nm] of tg) {
-      const key = rm + '|' + nk(nm);
-      if (seen.has(key)) continue; seen.add(key);
-      if (!groups.has(key)) groups.set(key, { room: rm, name: nm, rows: [] });
-      groups.get(key).rows.push([...e.cells]);
+      const who = nm ? (rm ? `${nm}(${rm})` : nm) : `${rm}호`;
+      const line = { e, who };
+      const sk = dateCi.map(i => e.cells[i]).join('|') + '|' + who;
+      if (g.seen.has(sk)) continue; g.seen.add(sk);
+      g.lines.push(line);
     }
   }
-  const patients = [...groups.values()];
-  if (!patients.length) { toast('환자를 찾지 못했어요. 호수·성명·해당환자 칸을 확인해 주세요'); return; }
-  const keyOf = p => 'med:' + p.room + '|' + p.name;
-  const titleOf = p => p.name ? (p.room ? `${p.name}(${p.room})` : p.name) : `${p.room}호`;
+  const items = [...groups.values()].filter(g => g.lines.length);
+  if (!items.length) { toast('환자를 찾지 못했어요. 호수·성명·해당환자 칸을 확인해 주세요'); return; }
+  const tableOf = g => {
+    const treatCol = role.treat >= 0 && g.treats.size > 1;
+    const tcols = [...dateCi.map(i => dateCi.length === 1 ? '처방일' : cols[i]), '환자명(호수)', ...(treatCol ? [cols[role.treat]] : []), ...restCi.map(i => cols[i])];
+    const rows = g.lines.map(({ e, who }) => [...dateCi.map(i => e.cells[i]), who, ...(treatCol ? [e.cells[role.treat]] : []), ...restCi.map(i => e.cells[i])]);
+    const blocks = [];
+    if (!treatCol && g.treats.size === 1) blocks.push({ type: 'text', text: `${cols[role.treat]}: ${[...g.treats][0]}` });
+    blocks.push({ type: 'table', name: '처방기록', cols: tcols, rows });
+    return blocks;
+  };
+  const keyOf = g => 'medrx:' + nk(g.drug).toLowerCase();
   const existing = state.records.filter(r => r.category === CAT);
-  const findOld = p => existing.find(r => r.importKey === keyOf(p)) || existing.find(r => r.title === titleOf(p));
+  const findOld = g => existing.find(r => r.importKey === keyOf(g)) || existing.find(r => !String(r.importKey || '').startsWith('med:') && nk(r.title) === nk(g.drug));
   const matched = new Set();
   let nNew = 0, nRep = 0;
-  for (const p of patients) { const o = findOld(p); if (o) { matched.add(o.id); nRep++; } else nNew++; }
-  const missing = existing.filter(r => !matched.has(r.id) && r.importKey);
+  for (const g of items) { const o = findOld(g); if (o) { matched.add(o.id); nRep++; } else nNew++; }
+  // 예전 방식(환자 기준) 기록은 새 방식으로 바뀌므로 지움
+  const legacy = existing.filter(r => String(r.importKey || '').startsWith('med:'));
+  const missing = existing.filter(r => !matched.has(r.id) && String(r.importKey || '').startsWith('medrx:'));
   const delMissing = settings.medMissing === 'delete' && missing.length > 0;
+  const toDelete = [...legacy, ...(delMissing ? missing : [])];
   const haveDrug = new Set(state.drugs.flatMap(d => [d.name, ...String(d.alias || '').split(',')]).map(x => x.trim().toLowerCase()).filter(Boolean));
   const haveShort = new Set(state.drugs.map(d => drugShort(d.name).toLowerCase()).filter(Boolean));
   const newDrugs = drugs.filter(d => !haveDrug.has(d.name.toLowerCase()) && !haveShort.has(drugShort(d.name).toLowerCase()) && !haveShort.has(d.name.toLowerCase()));
-  const msg = `환자 ${patients.length}명의 약물처방 기록을 불러올까요?\n· 새로 만듦 ${nNew}명 · 새 내용으로 바꿈 ${nRep}명` +
-    (missing.length ? `\n· 엑셀에 없는 환자 ${missing.length}명: ${delMissing ? '지움' : '그대로 둠'}` : '') +
+  const nLines = items.reduce((a, g) => a + g.lines.length, 0);
+  const msg = `약 ${items.length}개의 처방기록(${nLines}줄)을 불러올까요?\n· 새로 만듦 ${nNew}개 · 새 내용으로 바꿈 ${nRep}개` +
+    (legacy.length ? `\n· 예전 방식(환자 이름이 제목)인 약물처방 기록 ${legacy.length}개는 지우고 약 기준으로 바꿈` : '') +
+    (missing.length ? `\n· 엑셀에 없는 약 ${missing.length}개: ${delMissing ? '지움' : '그대로 둠'}` : '') +
     `\n· 약품정보에 새 약 ${newDrugs.length}개 추가 (있는 약은 건너뜀)` +
     (delMissing ? `\n\n지워지는 기록: ${missing.slice(0, 6).map(r => r.title || '(제목 없음)').join(', ')}${missing.length > 6 ? ' 외' : ''}` : '');
-  if (!(await ask(msg, '불러오기', delMissing))) return;
+  if (!(await ask(msg, '불러오기', toDelete.length > 0))) return;
   const now = Date.now();
-  const recs = patients.map((p, i) => {
-    const old = findOld(p);
-    return { id: old ? old.id : uid(), createdAt: now - i, updatedAt: null, category: CAT, title: titleOf(p), importKey: keyOf(p),
-      blocks: [{ type: 'table', name: MED_CAT, cols, rows: p.rows }], images: old ? old.images || [] : [] };
+  const recs = items.map((g, i) => {
+    const old = findOld(g);
+    return { id: old ? old.id : uid(), createdAt: now - i, updatedAt: null, category: CAT, title: g.drug, importKey: keyOf(g),
+      blocks: tableOf(g), images: old ? old.images || [] : [] };
   });
   try {
     await dbPutMany('records', recs);
-    if (delMissing) await tx('records', 'readwrite', st => { missing.forEach(r => st.delete(r.id)); });
+    if (toDelete.length) await tx('records', 'readwrite', st => { toDelete.forEach(r => st.delete(r.id)); });
     const drugItems = newDrugs.map(d => ({ id: uid(), name: d.name, ingr: '', pron: [drugShort(d.name)].filter(x => /[가-힣]/.test(x)).join(''), cls: d.treat, strength: '', route: '',
       color: '', shape: '', imprint: '', caution: '', memo: [d.store && '보관: ' + d.store, '약물처방 엑셀에서 추가'].filter(Boolean).join('\n'), link: '', images: [], updatedAt: now }));
     if (drugItems.length) { await dbPutMany('drugs', drugItems); state.drugs.push(...drugItems); }
-    const ids = new Set(recs.map(r => r.id)), delIds = new Set(delMissing ? missing.map(r => r.id) : []);
+    const ids = new Set(recs.map(r => r.id)), delIds = new Set(toDelete.map(r => r.id));
     state.records = state.records.filter(r => !ids.has(r.id) && !delIds.has(r.id)).concat(recs).sort((a, b) => b.createdAt - a.createdAt);
-    if (delMissing) missing.forEach(releaseImgs);
+    toDelete.filter(r => !ids.has(r.id)).forEach(releaseImgs);
     if (!(settings.categories || []).includes(CAT)) { settings.categories = [...(settings.categories || []), CAT]; saveSettings(); }
     buildDrugRegex(); computeCounts();
     state.cat = CAT; state.q = '';
     setTab('records'); renderRecords();
-    toast(`약물처방 ${recs.length}명, 새 약 ${drugItems.length}개를 불러왔어요`);
+    toast(`약물처방 약 ${recs.length}개, 새 약품정보 ${drugItems.length}개를 불러왔어요`);
     requestPersist();
   } catch (e) { toast('저장하지 못했어요. ' + e.message); }
 }
@@ -2934,7 +2962,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.9';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v3.0';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -3032,8 +3060,8 @@ function renderSettings() {
     <div class="row-btns" style="margin-top:6px"><button class="btn" data-s="catAdd">+ 추가</button><button class="btn primary" data-s="catSave">저장</button></div>
   </section>
   <section class="set"><h3>약물처방 엑셀 불러오기</h3>
-    <p class="hint">호수 · 성명 · 약이름 · 치료명 · 해당환자 · 보관 칸이 있는 엑셀(.xlsx)이나 CSV를 고르면, 그 줄의 환자와 해당환자(쉼표로 구분) 모두에게 <b>약물처방</b> 기록(제목: 이름(호수))을 표로 만들고 약은 약품정보에 추가해요. 같은 환자의 약물처방 기록은 새 내용으로 바뀌어요.</p>
-    <div class="fld" style="margin:6px 0 0">새 엑셀에 없는 환자의 약물처방 기록은</div>
+    <p class="hint">호수 · 성명 · 약이름 · 치료명 · 해당환자 · 보관 칸이 있는 엑셀(.xlsx)이나 CSV를 고르면, 약마다 <b>약물처방</b> 기록(제목: 약 이름)을 만들고, 그 줄의 환자와 해당환자(쉼표로 구분)를 <b>처방일 · 환자명(호수) · 보관</b> 처방기록 표로 넣어요. 약은 약품정보에도 추가해요. 같은 약의 기록은 새 내용으로 바뀌어요.</p>
+    <div class="fld" style="margin:6px 0 0">새 엑셀에 없는 약의 약물처방 기록은</div>
     <div class="radio-row">
       <label><input type="radio" name="medMissing" value="keep" ${settings.medMissing !== 'delete' ? 'checked' : ''}> 그대로 두기</label>
       <label><input type="radio" name="medMissing" value="delete" ${settings.medMissing === 'delete' ? 'checked' : ''}> 지우기 (불러오기 전에 확인)</label>
