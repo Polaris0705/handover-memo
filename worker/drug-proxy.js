@@ -7,7 +7,7 @@
  *  - 같은 검색은 하루 동안 저장(캐시)해 두어 호출 수를 아낍니다.
  *
  * 설정 (Cloudflare 대시보드 → 이 Worker → Settings → Variables and Secrets)
- *  - SERVICE_KEY   (Secret, 필수) 공공데이터포털 "일반 인증키 (Decoding)" 값
+ *  - SERVICE_KEY   (Secret, 필수) 공공데이터포털 일반 인증키 (Decoding 권장, Encoding도 됨)
  *  - ALLOW_ORIGINS (Text, 선택)   앱 주소. 여러 개면 쉼표로. 기본값: https://polaris0705.github.io
  *
  * 주소
@@ -55,7 +55,7 @@ export default {
     let target = null;
     if (ROUTES[url.pathname]) target = 'https://apis.data.go.kr/' + ROUTES[url.pathname];
     else if (url.pathname.startsWith('/raw/1471000/')) target = 'https://apis.data.go.kr' + url.pathname.slice(4);
-    else if (url.pathname === '/' || url.pathname === '') return reply({ ok: true, name: '인계 메모 약품 검색 서버', key: !!env.SERVICE_KEY, routes: Object.keys(ROUTES) });
+    else if (url.pathname === '/' || url.pathname === '') return reply({ ok: true, name: '인계 메모 약품 검색 서버', key: !!env.SERVICE_KEY, keyLength: env.SERVICE_KEY ? String(env.SERVICE_KEY).trim().length : 0, keyEncoded: env.SERVICE_KEY ? /%[0-9A-Fa-f]{2}/.test(env.SERVICE_KEY) : null, routes: Object.keys(ROUTES) });
     else return reply({ error: '없는 주소예요' }, 404);
 
     if (!env.SERVICE_KEY) return reply({ error: '인증키(SERVICE_KEY)가 설정되지 않았어요' }, 500);
@@ -64,7 +64,10 @@ export default {
     q.set('type', 'json');
     if (!q.has('numOfRows')) q.set('numOfRows', '20');
     if (!q.has('pageNo')) q.set('pageNo', '1');
-    const upstream = `${target}?serviceKey=${encodeURIComponent(env.SERVICE_KEY)}&${q.toString()}`;
+    // Decoding 키든 Encoding 키든 그대로 넣어도 되게: 이미 %xx로 인코딩된 키는 다시 인코딩하지 않음
+    const rawKey = String(env.SERVICE_KEY).trim();
+    const key = /%[0-9A-Fa-f]{2}/.test(rawKey) ? rawKey : encodeURIComponent(rawKey);
+    const upstream = `${target}?serviceKey=${key}&${q.toString()}`;
 
     return cached(req, ctx, async () => {
       const r = await fetch(upstream, { headers: { Accept: 'application/json' } });

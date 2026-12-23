@@ -270,7 +270,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .paste-box .dv-links{margin-top:8px}
 .paste-box .dv-links a{background:var(--bg,#fff)}
 .fld input.filled,.fld textarea.filled{border-color:var(--accent);background:var(--accent-weak)}
-#pasteBox,#apiBox{z-index:66}
+#pasteBox,#apiBox,#batchBox{z-index:66}
 /* 카테고리 · 제목 · 표 */
 #catChips{flex-wrap:wrap;margin:10px 0 0}
 .chip small{opacity:.75;margin-left:3px}
@@ -390,6 +390,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
         <button class="chip" data-sort="freq">자주 쓰는 순</button>
         <button class="chip" data-sort="abc">가나다 순</button>
       </div>
+      <button class="btn" id="batchBtn" style="width:100%;margin:6px 0 2px;color:var(--accent);font-size:14px">정보 비어 있는 약 식약처에서 업데이트</button>
       <div class="filters">
         <select id="fColor" aria-label="색으로 거르기"><option value="">색 전체</option></select>
         <select id="fShape" aria-label="모양으로 거르기"><option value="">모양 전체</option></select>
@@ -489,6 +490,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 <div id="drugView" class="backdrop hidden">
   <div class="dialog">
     <div id="dvBody"></div>
+    <button class="btn" id="dvApi" style="width:100%;margin-top:12px;color:var(--accent)">식약처에서 검색해서 채우기</button>
     <div class="row-btns"><button class="btn" data-close>닫기</button><button class="btn primary" id="dvEdit">편집</button></div>
   </div>
 </div>
@@ -538,6 +540,19 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
     <p class="hint" id="apiMsg" style="margin-top:8px">상품명 일부만 넣어도 돼요. 자료: 식약처 의약품 낱알식별 정보</p>
     <div class="pick-list" id="apiList"></div>
     <div class="row-btns"><button class="btn hidden" id="apiMore">더 보기</button><button class="btn" data-close>닫기</button></div>
+  </div>
+</div>
+
+<!-- 한꺼번에 업데이트 -->
+<div id="batchBox" class="backdrop hidden" data-noclose>
+  <div class="dialog">
+    <h3 id="bxTitle">약품 정보 업데이트</h3>
+    <p class="hint" id="bxProg"></p>
+    <div id="bxDrug" style="font-weight:700;font-size:17px;color:var(--accent)"></div>
+    <form id="bxForm" class="api-row"><input id="bxQ" type="search" autocomplete="off" placeholder="검색어"><button class="btn" type="submit">다시 검색</button></form>
+    <p class="hint" id="bxMsg" style="margin-top:8px"></p>
+    <div class="pick-list" id="bxList"></div>
+    <div class="row-btns"><button class="btn" id="bxStop">그만하기</button><button class="btn primary" id="bxSkip">건너뛰기</button></div>
   </div>
 </div>
 
@@ -844,7 +859,7 @@ let settings = {
   pinHash: null, pinSalt: null, pinLen: 0, pinSetupDone: false,
   sqQ: null, sqHash: null, sqSalt: null,
   templates: clone(DEFAULT_TEMPLATES), termSort: 'freq', termView: 'tap', drugSort: 'abc',
-  categories: ['인계', '복약지도'], medMissing: 'keep',
+  categories: ['인계', '약물처방'], medMissing: 'keep',
 };
 try {
   const s = JSON.parse(localStorage.getItem('hm_settings') || '{}');
@@ -868,6 +883,23 @@ function normRecord(r) {
 }
 const recordStrings = r => [r.title || ''].concat(r.blocks.flatMap(b => b.type === 'text' ? [b.text] : b.type === 'table' ? b.rows.flat() : b.fields.flatMap(f => [f.value])));
 const recCategory = r => r.category || '';
+const MED_CAT = '약물처방';
+// 엑셀 날짜(일련번호) → 2026.10.01
+const DATE_HEAD = /날짜|일자|처방일|투약일|시작일|종료일|date/i;
+function excelDate(v) {
+  const n = Number(v);
+  if (!/^\d{5}(\.\d+)?$/.test(String(v).trim()) || n < 20000 || n > 80000) return v;
+  const d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000);
+  return `${d.getUTCFullYear()}.${pad2(d.getUTCMonth() + 1)}.${pad2(d.getUTCDate())}`;
+}
+function fixTableDates(b) {
+  let changed = false;
+  b.cols.forEach((c, ci) => {
+    if (!DATE_HEAD.test(c)) return;
+    b.rows.forEach(r => { const v = excelDate(r[ci]); if (v !== r[ci]) { r[ci] = v; changed = true; } });
+  });
+  return changed;
+}
 function categoryList() {
   const set = [...(settings.categories || [])].filter(Boolean);
   for (const r of state.records) if (r.category && !set.includes(r.category)) set.push(r.category);
@@ -1009,7 +1041,7 @@ function renderRecords() {
   recShown = 0; lastKey = '';
   const empty = $('#recEmpty');
   empty.classList.toggle('hidden', recFiltered.length > 0);
-  empty.innerHTML = q ? '검색 결과가 없어요.' : state.cat ? `'${esc(state.cat)}' 기록이 없어요.` + (state.cat === '복약지도' ? '<br>설정 → 복약지도 엑셀 불러오기로 한 번에 넣을 수 있어요.' : '') : '아직 기록이 없어요.<br>아래 + 버튼으로 첫 인계 메모를 남겨 보세요.';
+  empty.innerHTML = q ? '검색 결과가 없어요.' : state.cat ? `'${esc(state.cat)}' 기록이 없어요.` + (state.cat === MED_CAT ? '<br>설정 → 약물처방 엑셀 불러오기로 한 번에 넣을 수 있어요.' : '') : '아직 기록이 없어요.<br>아래 + 버튼으로 첫 인계 메모를 남겨 보세요.';
   appendRecords();
   updateCount();
 }
@@ -1493,7 +1525,7 @@ let drugRe = null, drugKeyMap = new Map(), drugCounts = new Map();
 function buildDrugRegex() {
   drugKeyMap = new Map();
   for (const d of state.drugs) {
-    for (const k of [d.name, drugShort(d.name)]) {
+    for (const k of [d.name, drugShort(d.name), ...String(d.alias || '').split(',')]) {
       const key = (k || '').trim().toLowerCase();
       if (key.length >= 2 && !drugKeyMap.has(key)) drugKeyMap.set(key, d.id);
     }
@@ -1514,7 +1546,7 @@ const drugCount = d => drugCounts.get(d.id) || 0;
 function drugMatches(d, query) {
   const q = squash(query);
   if (!q) return true;
-  return [d.name, d.ingr, d.pron, d.cls, d.imprint, d.memo].some(f => looseIncludes(squash(f), q));
+  return [d.name, d.alias, d.ingr, d.pron, d.cls, d.imprint, d.memo].some(f => looseIncludes(squash(f), q));
 }
 function sortDrugList(list, by) {
   const alpha = (a, b) => a.name.localeCompare(b.name, 'ko', { sensitivity: 'base' });
@@ -1556,7 +1588,7 @@ function openDrugView(d) {
   if (!d) return;
   dvCur = d;
   const rows = [['성분', d.ingr], ['분류·효능', d.cls], ['함량·제형', d.strength], ['투여 경로', d.route],
-    ['색', d.color], ['모양', d.shape], ['각인', d.imprint], ['주의사항', d.caution], ['메모', d.memo]].filter(([, v]) => (v || '').trim());
+    ['색', d.color], ['모양', d.shape], ['다른 이름', d.alias], ['각인', d.imprint], ['주의사항', d.caution], ['메모', d.memo]].filter(([, v]) => (v || '').trim());
   $('#dvBody').innerHTML =
     `<div class="dv-top">${drugThumb(d)}<div><div class="dv-name">${esc(d.name)}</div>${d.pron ? `<div class="dv-pron">${esc(d.pron)}</div>` : ''}</div></div>` +
     `<div class="dv-rows">${rows.map(([k, v]) => `<div class="dv-row"><b>${k}</b><div>${esc(v)}</div></div>`).join('')}</div>` +
@@ -1568,12 +1600,14 @@ function openDrugView(d) {
 }
 $('#dvBody').addEventListener('click', e => { const img = e.target.closest('img[data-idx]'); if (img && dvCur) openViewer(dvCur.images, +img.dataset.idx); });
 $('#dvEdit').addEventListener('click', () => { closeModal('#drugView'); openDrugEdit(dvCur); });
+$('#dvApi').addEventListener('click', () => { closeModal('#drugView'); openDrugEdit(dvCur); openApiSearch(); });
 
-let deCur = null, deImages = [];
+let deCur = null, deImages = [], deAlias = '';
 const DE_FIELDS = { name: '#deName', ingr: '#deIngr', pron: '#dePron', cls: '#deCls', strength: '#deStrength', route: '#deRoute', color: '#deColor', shape: '#deShape', imprint: '#deImprint', caution: '#deCaution', memo: '#deMemo', link: '#deLink' };
 function openDrugEdit(d) {
   deCur = d || null;
   deImages = d && d.images ? [...d.images] : [];
+  deAlias = d ? d.alias || '' : '';
   $('#deTitle').textContent = d ? '약품 편집' : '약품 추가';
   for (const [k, sel] of Object.entries(DE_FIELDS)) $(sel).value = d ? d[k] || '' : (k === 'name' && tab === 'drugs' ? state.dq.trim() : '');
   $('#deDel').classList.toggle('hidden', !d);
@@ -1600,7 +1634,7 @@ $('#deSave').addEventListener('click', async () => {
   if (v.link && !/^https?:\/\//i.test(v.link)) { toast('링크는 https:// 로 시작해야 해요'); return; }
   const dup = state.drugs.find(d => d.name.toLowerCase() === v.name.toLowerCase() && (!deCur || d.id !== deCur.id));
   if (dup && !(await ask(`'${dup.name}'은(는) 이미 있어요. 그래도 저장할까요?`, '저장'))) return;
-  const item = { ...(deCur || {}), ...v, id: deCur ? deCur.id : uid(), images: deImages, updatedAt: Date.now() };
+  const item = { ...(deCur || {}), ...v, alias: deAlias, id: deCur ? deCur.id : uid(), images: deImages, updatedAt: Date.now() };
   try { await dbPut('drugs', item); } catch (err) { toast('저장하지 못했어요. 저장공간을 확인해 주세요'); return; }
   const i = state.drugs.findIndex(d => d.id === item.id);
   if (i >= 0) state.drugs[i] = item; else state.drugs.push(item);
@@ -1980,11 +2014,9 @@ function renderApiList() {
 }
 $('#apiForm').addEventListener('submit', e => { e.preventDefault(); apiSearch(true); });
 $('#apiMore').addEventListener('click', () => { apiState.page++; apiSearch(false); });
-$('#apiList').addEventListener('click', async e => {
-  const b = e.target.closest('[data-i]'); if (!b) return;
-  const it = apiState.list[+b.dataset.i]; if (!it) return;
+// 식약처 결과 하나 → 칸 값 + 사진
+async function fetchApiDetail(it) {
   const r = mapGrn(it);
-  $('#apiMsg').textContent = '정보를 가져오는 중…';
   // 일반의약품이면 e약은요에서 효능·주의사항·보관법 보충
   if (r._seq) {
     try {
@@ -2000,22 +2032,114 @@ $('#apiList').addEventListener('click', async e => {
       }
     } catch (err) { /* e약은요는 일반의약품만 있어서 없을 수 있음 */ }
   }
-  // 알약 사진
+  let image = null;
   if (r._img) {
     try {
       const res = await fetch(apiBase() + '/img?u=' + encodeURIComponent(r._img));
-      if (res.ok && /^image\//.test(res.headers.get('Content-Type') || '')) {
-        const im = await compressImage(await res.blob());
-        if (!deImages.length) deImages.push(im); else deImages.unshift(im);
-        renderDeImgs();
-      }
+      if (res.ok && /^image\//.test(res.headers.get('Content-Type') || '')) image = await compressImage(await res.blob());
     } catch (err) {}
   }
-  closeModal('#apiBox');
   ['_seq', '_img', '_ent', '_chart'].forEach(k => delete r[k]);
-  applyFields(r);
+  const ing = (r.ingr || '').split(/[\s,(]/)[0].replace(/(염산염|베실산염|푸마르산염|수화물|일수화물|나트륨|칼륨|칼슘)+$/, '');
+  r.pron = [...new Set([drugShort(r.name), ing].filter(x => x && /[가-힣]/.test(x)))].join(' / ');
+  return { r, image };
+}
+// 식약처 정보로 덮어쓰고, 바뀐 원래 값은 메모에 남김
+const FIELD_LABEL = { name: '약품명', ingr: '성분', pron: '발음', cls: '분류·효능', strength: '함량·제형', route: '투여 경로', color: '색', shape: '모양', imprint: '각인', caution: '주의사항', link: '링크' };
+function mergeOverwrite(cur, r) {
+  const out = { ...cur }, orig = [];
+  let changed = 0;
+  for (const k of Object.keys(FIELD_LABEL)) {
+    if (!r[k]) continue;
+    const old = String(cur[k] || '').trim();
+    if (old === r[k]) continue;
+    if (old && k !== 'link' && k !== 'pron') orig.push(`${FIELD_LABEL[k]}: ${old}`);
+    out[k] = r[k]; changed++;
+  }
+  // 원래 이름은 별칭으로 남겨 기록 속 약 이름·엑셀 불러오기와 계속 이어지게
+  const oldName = String(cur.name || '').trim();
+  if (oldName && r.name && oldName !== r.name) {
+    const al = new Set(String(cur.alias || '').split(',').map(x => x.trim()).filter(Boolean)); al.add(oldName);
+    out.alias = [...al].join(', ');
+  }
+  const memo = [String(cur.memo || '').trim()];
+  if (orig.length) memo.push(`[원래 정보 · ${new Date().toLocaleDateString('ko-KR')}]\n` + orig.join('\n'));
+  if (r.memo) memo.push(r.memo);
+  out.memo = memo.filter(Boolean).join('\n');
+  return { out, changed };
+}
+$('#apiList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-i]'); if (!b) return;
+  const it = apiState.list[+b.dataset.i]; if (!it) return;
+  $('#apiMsg').textContent = '정보를 가져오는 중…';
+  const { r, image } = await fetchApiDetail(it);
+  if (image) { deImages.unshift(image); renderDeImgs(); }
+  closeModal('#apiBox');
+  const cur = {};
+  for (const [k, sel] of Object.entries(DE_FIELDS)) cur[k] = $(sel).value;
+  cur.alias = deAlias;
+  const { out, changed } = mergeOverwrite(cur, r);
+  for (const [k, sel] of Object.entries(DE_FIELDS)) if (out[k] !== cur[k]) { $(sel).value = out[k] || ''; $(sel).classList.add('filled'); }
+  deAlias = out.alias || '';
+  toast(`${changed}개 칸을 식약처 정보로 채웠어요. 원래 내용은 메모에 남겼어요`);
 });
 $('#deApiBtn').addEventListener('click', openApiSearch);
+/* 정보 비어 있는 약 한꺼번에 업데이트 */
+let bx = null;
+const needsInfo = d => !d.color && !d.shape && !(d.images && d.images.length);
+$('#batchBtn').addEventListener('click', () => {
+  if (!apiBase()) { toast('약품 검색 서버가 설정되지 않았어요'); return; }
+  const list = sortDrugList(state.drugs.filter(needsInfo), 'abc');
+  if (!list.length) { toast('정보가 비어 있는 약이 없어요'); return; }
+  bx = { list, i: 0, done: 0, items: [] };
+  openModal('#batchBox'); bxShow();
+});
+async function bxShow() {
+  if (!bx) return;
+  if (bx.i >= bx.list.length) { bxEnd(); return; }
+  const d = bx.list[bx.i];
+  $('#bxProg').textContent = `${bx.i + 1} / ${bx.list.length} · 맞는 약을 고르면 바로 저장돼요 (원래 내용은 메모에)`;
+  $('#bxDrug').textContent = d.name + (d.cls ? ` · ${d.cls}` : '');
+  $('#bxQ').value = drugShort(d.name).replace(/\(.*?\)/g, '').trim() || d.name;
+  await bxSearch();
+}
+async function bxSearch() {
+  const q = $('#bxQ').value.trim();
+  $('#bxList').innerHTML = ''; $('#bxMsg').textContent = '찾는 중…';
+  try {
+    const { list, total } = apiItems(await apiGet('/grn', { item_name: q, numOfRows: 30 }));
+    bx.items = list;
+    $('#bxList').innerHTML = list.map((it, i) => {
+      const m = mapGrn(it);
+      const look = [m.color, m.shape, m.imprint && `"${m.imprint}"`].filter(Boolean).join(' · ');
+      return `<button class="pick api-item" data-bi="${i}">${m._img ? `<img src="${esc(m._img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<span class="dthumb" style="width:56px;height:32px;border-radius:6px">${pillSVG(m, 28)}</span>`}<div><b>${esc(gv(it, 'ITEM_NAME', 'itemName'))}</b><span>${esc([m._ent, look].filter(Boolean).join(' · '))}</span></div></button>`;
+    }).join('');
+    $('#bxMsg').textContent = list.length ? `${total}개 결과${total > list.length ? ` 중 ${list.length}개` : ''}` : '결과가 없어요. 검색어를 짧게 바꿔 보거나 건너뛰세요.';
+  } catch (e) { $('#bxMsg').textContent = apiErrText(e); }
+}
+$('#bxForm').addEventListener('submit', e => { e.preventDefault(); bxSearch(); });
+$('#bxSkip').addEventListener('click', () => { if (!bx) return; bx.i++; bxShow(); });
+$('#bxStop').addEventListener('click', bxEnd);
+$('#bxList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-bi]'); if (!b || !bx) return;
+  const it = bx.items[+b.dataset.bi]; const d = bx.list[bx.i];
+  $('#bxMsg').textContent = '저장하는 중…';
+  try {
+    const { r, image } = await fetchApiDetail(it);
+    const { out } = mergeOverwrite(d, r);
+    const item = { ...out, images: image ? [image, ...(d.images || [])] : d.images || [], updatedAt: Date.now() };
+    await dbPut('drugs', item);
+    const k = state.drugs.findIndex(x => x.id === d.id); if (k >= 0) state.drugs[k] = item;
+    bx.done++;
+  } catch (err) { toast('저장하지 못했어요'); }
+  bx.i++; bxShow();
+});
+function bxEnd() {
+  closeModal('#batchBox');
+  if (bx && bx.done) { drugsChanged(); toast(`약 ${bx.done}개를 업데이트했어요`); }
+  bx = null;
+}
+
 /* ───────── 엑셀(.xlsx) · CSV 읽기 (외부 라이브러리 없이) ───────── */
 async function inflateRaw(u8) {
   const ds = new DecompressionStream('deflate-raw');
@@ -2049,7 +2173,22 @@ const xmlDoc = s => new DOMParser().parseFromString(s, 'application/xml');
 const colIndex = ref => { const m = /^([A-Z]+)/.exec(ref); let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 const rowIndex = ref => +(/(\d+)$/.exec(ref)[1]) - 1;
 async function readXlsx(buf) {
-  const files = await unzipEntries(buf, n => /^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/.test(n));
+  const files = await unzipEntries(buf, n => /^xl\/(workbook\.xml|sharedStrings\.xml|styles\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/.test(n));
+  // 날짜 서식인 칸 찾기 (styles.xml)
+  const dateXf = new Set();
+  try {
+    const st = xmlDoc(files['xl/styles.xml']);
+    const custom = {};
+    for (const nf of st.getElementsByTagName('numFmt')) custom[nf.getAttribute('numFmtId')] = nf.getAttribute('formatCode') || '';
+    const isDateFmt = id => {
+      const n = +id;
+      if ((n >= 14 && n <= 22) || (n >= 27 && n <= 36) || (n >= 45 && n <= 47) || (n >= 50 && n <= 58)) return true;
+      const code = (custom[id] || '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
+      return /[yd]/i.test(code) || /m[^a-z]*d|d[^a-z]*m/i.test(code);
+    };
+    const xfs = st.getElementsByTagName('cellXfs')[0];
+    if (xfs) [...xfs.getElementsByTagName('xf')].forEach((xf, i) => { if (isDateFmt(xf.getAttribute('numFmtId'))) dateXf.add(String(i)); });
+  } catch (e) {}
   const ss = [];
   if (files['xl/sharedStrings.xml']) {
     for (const si of xmlDoc(files['xl/sharedStrings.xml']).getElementsByTagName('si')) {
@@ -2077,6 +2216,7 @@ async function readXlsx(buf) {
     if (t === 's') val = v ? ss[+v.textContent] || '' : '';
     else if (t === 'inlineStr') val = [...c.getElementsByTagName('t')].map(x => x.textContent).join('');
     else val = v ? v.textContent : '';
+    if (!t && val && dateXf.has(c.getAttribute('s') || '')) val = excelDate(val);
     const r = rowIndex(ref), ci = colIndex(ref);
     (grid[r] = grid[r] || [])[ci] = String(val).trim();
   }
@@ -2114,7 +2254,7 @@ async function readSheetFile(file) {
   if (/\.xls$/.test(name)) throw new Error('예전 엑셀 형식(.xls)은 읽을 수 없어요. 엑셀에서 "다른 이름으로 저장 → .xlsx"로 저장해 주세요');
   return readXlsx(await file.arrayBuffer());
 }
-/* 복약지도 표 해석: 머리글 줄을 찾고 환자별로 묶음 */
+/* 약물처방 표 해석: 머리글 줄을 찾고 환자별로 묶음 */
 const MED_HEAD = { room: /^(호수|호실|병실|호)$/, name: /^(성명|이름|환자명|환자)$/, drug: /^(약이름|약품명|약명|약품|약)$/, treat: /^(치료명|효능|효능효과|적응증|분류)$/, store: /^(보관|보관방법|보관법)$/ };
 function parseMedTable(rows) {
   const norm = s => String(s || '').replace(/\s+/g, '');
@@ -2140,7 +2280,9 @@ function parseMedTable(rows) {
     const dn = String(r[iDrug] || '').trim();
     if (dn && !drugs.has(dn)) drugs.set(dn, { name: dn, treat: iTreat >= 0 ? String(r[iTreat] || '').trim() : '', store: iStore >= 0 ? String(r[iStore] || '').trim() : '' });
   }
-  return { cols, patients: [...groups.values()].filter(g => g.name || g.room), drugs: [...drugs.values()] };
+  const patients = [...groups.values()].filter(g => g.name || g.room);
+  patients.forEach(p => fixTableDates({ cols, rows: p.rows }));
+  return { cols, patients, drugs: [...drugs.values()] };
 }
 
 async function importMedSheet(file) {
@@ -2149,7 +2291,7 @@ async function importMedSheet(file) {
   catch (e) { toast('엑셀을 읽지 못했어요. ' + e.message); return; }
   const { cols, patients, drugs } = parsed;
   if (!patients.length) { toast('환자 줄을 찾지 못했어요. 호수·성명 칸을 확인해 주세요'); return; }
-  const CAT = '복약지도';
+  const CAT = MED_CAT;
   const keyOf = p => 'med:' + p.room + '|' + p.name;
   const titleOf = p => p.name ? (p.room ? `${p.name}(${p.room})` : p.name) : `${p.room}호`;
   const existing = state.records.filter(r => r.category === CAT);
@@ -2159,10 +2301,10 @@ async function importMedSheet(file) {
   for (const p of patients) { const o = findOld(p); if (o) { matched.add(o.id); nRep++; } else nNew++; }
   const missing = existing.filter(r => !matched.has(r.id) && r.importKey);
   const delMissing = settings.medMissing === 'delete' && missing.length > 0;
-  const haveDrug = new Set(state.drugs.map(d => d.name.toLowerCase()));
+  const haveDrug = new Set(state.drugs.flatMap(d => [d.name, ...String(d.alias || '').split(',')]).map(x => x.trim().toLowerCase()).filter(Boolean));
   const haveShort = new Set(state.drugs.map(d => drugShort(d.name).toLowerCase()).filter(Boolean));
   const newDrugs = drugs.filter(d => !haveDrug.has(d.name.toLowerCase()) && !haveShort.has(drugShort(d.name).toLowerCase()) && !haveShort.has(d.name.toLowerCase()));
-  const msg = `환자 ${patients.length}명의 복약지도 기록을 불러올까요?\n· 새로 만듦 ${nNew}명 · 새 내용으로 바꿈 ${nRep}명` +
+  const msg = `환자 ${patients.length}명의 약물처방 기록을 불러올까요?\n· 새로 만듦 ${nNew}명 · 새 내용으로 바꿈 ${nRep}명` +
     (missing.length ? `\n· 엑셀에 없는 환자 ${missing.length}명: ${delMissing ? '지움' : '그대로 둠'}` : '') +
     `\n· 약품정보에 새 약 ${newDrugs.length}개 추가 (있는 약은 건너뜀)` +
     (delMissing ? `\n\n지워지는 기록: ${missing.slice(0, 6).map(r => r.title || '(제목 없음)').join(', ')}${missing.length > 6 ? ' 외' : ''}` : '');
@@ -2171,13 +2313,13 @@ async function importMedSheet(file) {
   const recs = patients.map((p, i) => {
     const old = findOld(p);
     return { id: old ? old.id : uid(), createdAt: now - i, updatedAt: null, category: CAT, title: titleOf(p), importKey: keyOf(p),
-      blocks: [{ type: 'table', name: '복약지도', cols, rows: p.rows }], images: old ? old.images || [] : [] };
+      blocks: [{ type: 'table', name: MED_CAT, cols, rows: p.rows }], images: old ? old.images || [] : [] };
   });
   try {
     await dbPutMany('records', recs);
     if (delMissing) await tx('records', 'readwrite', st => { missing.forEach(r => st.delete(r.id)); });
     const drugItems = newDrugs.map(d => ({ id: uid(), name: d.name, ingr: '', pron: [drugShort(d.name)].filter(x => /[가-힣]/.test(x)).join(''), cls: d.treat, strength: '', route: '',
-      color: '', shape: '', imprint: '', caution: '', memo: [d.store && '보관: ' + d.store, '복약지도 엑셀에서 추가'].filter(Boolean).join('\n'), link: '', images: [], updatedAt: now }));
+      color: '', shape: '', imprint: '', caution: '', memo: [d.store && '보관: ' + d.store, '약물처방 엑셀에서 추가'].filter(Boolean).join('\n'), link: '', images: [], updatedAt: now }));
     if (drugItems.length) { await dbPutMany('drugs', drugItems); state.drugs.push(...drugItems); }
     const ids = new Set(recs.map(r => r.id)), delIds = new Set(delMissing ? missing.map(r => r.id) : []);
     state.records = state.records.filter(r => !ids.has(r.id) && !delIds.has(r.id)).concat(recs).sort((a, b) => b.createdAt - a.createdAt);
@@ -2186,7 +2328,7 @@ async function importMedSheet(file) {
     buildDrugRegex(); computeCounts();
     state.cat = CAT; state.q = '';
     setTab('records'); renderRecords();
-    toast(`복약지도 ${recs.length}명, 새 약 ${drugItems.length}개를 불러왔어요`);
+    toast(`약물처방 ${recs.length}명, 새 약 ${drugItems.length}개를 불러왔어요`);
     requestPersist();
   } catch (e) { toast('저장하지 못했어요. ' + e.message); }
 }
@@ -2349,7 +2491,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.3';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.4';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -2436,9 +2578,9 @@ function renderSettings() {
     <div id="catEdit">${(settings.categories || []).map((c, i) => `<div class="cat-row"><input value="${esc(c)}" data-ci="${i}" autocomplete="off"><button class="row-rm" data-s="catDel" data-ci="${i}" aria-label="카테고리 지우기">${I.x16}</button></div>`).join('')}</div>
     <div class="row-btns" style="margin-top:6px"><button class="btn" data-s="catAdd">+ 추가</button><button class="btn primary" data-s="catSave">저장</button></div>
   </section>
-  <section class="set"><h3>복약지도 엑셀 불러오기</h3>
-    <p class="hint">호수 · 성명 · 약이름 · 치료명 · 해당환자 · 보관 칸이 있는 엑셀(.xlsx)이나 CSV를 고르면, 환자마다 <b>복약지도</b> 기록(제목: 이름(호수))을 표로 만들고 약은 약품정보에 추가해요. 같은 환자의 복약지도 기록은 새 내용으로 바뀌어요.</p>
-    <div class="fld" style="margin:6px 0 0">새 엑셀에 없는 환자의 복약지도 기록은</div>
+  <section class="set"><h3>약물처방 엑셀 불러오기</h3>
+    <p class="hint">호수 · 성명 · 약이름 · 치료명 · 해당환자 · 보관 칸이 있는 엑셀(.xlsx)이나 CSV를 고르면, 환자마다 <b>약물처방</b> 기록(제목: 이름(호수))을 표로 만들고 약은 약품정보에 추가해요. 같은 환자의 약물처방 기록은 새 내용으로 바뀌어요.</p>
+    <div class="fld" style="margin:6px 0 0">새 엑셀에 없는 환자의 약물처방 기록은</div>
     <div class="radio-row">
       <label><input type="radio" name="medMissing" value="keep" ${settings.medMissing !== 'delete' ? 'checked' : ''}> 그대로 두기</label>
       <label><input type="radio" name="medMissing" value="delete" ${settings.medMissing === 'delete' ? 'checked' : ''}> 지우기 (불러오기 전에 확인)</label>
@@ -2920,6 +3062,21 @@ document.addEventListener('keydown', e => {
       await dbPutMany('terms', needPron);
     }
     state.records = recs.map(normRecord).sort((a, b) => b.createdAt - a.createdAt);
+    // 복약지도 → 약물처방, 엑셀 날짜 숫자 → 날짜
+    const migrated = [];
+    for (const r of state.records) {
+      let ch = false;
+      if (r.category === '복약지도') { r.category = MED_CAT; ch = true; }
+      for (const b of r.blocks) if (b.type === 'table') {
+        if (b.name === '복약지도') { b.name = MED_CAT; ch = true; }
+        if (fixTableDates(b)) ch = true;
+      }
+      if (ch) migrated.push(r);
+    }
+    if (migrated.length) await dbPutMany('records', migrated);
+    if ((settings.categories || []).includes('복약지도')) {
+      settings.categories = [...new Set(settings.categories.map(c => c === '복약지도' ? MED_CAT : c))]; saveSettings();
+    }
     state.terms = terms; buildTermRegex(); computeCounts();
     renderRecords();
   } catch (e) {
