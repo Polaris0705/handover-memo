@@ -599,7 +599,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 <!-- 식약처 목록 받기 -->
 <div id="grnBox" class="backdrop hidden" data-noclose>
   <div class="dialog">
-    <h3>식약처 약 목록 받는 중</h3>
+    <h3 id="grnTitle">식약처 약 목록 받는 중</h3>
     <p class="hint">화면을 켜 둔 채로 기다려 주세요. 다 받으면 검색이 바로 돼요.</p>
     <div class="grn-track"><div class="grn-bar" id="grnBar"></div></div>
     <p class="hint" id="grnText" style="margin-top:8px"></p>
@@ -876,13 +876,14 @@ function termMatches(t, query) {
 let db;
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('handover-memo', 3);
+    const r = indexedDB.open('handover-memo', 4);
     r.onupgradeneeded = () => {
       const d = r.result;
       if (!d.objectStoreNames.contains('records')) d.createObjectStore('records', { keyPath: 'id' });
       if (!d.objectStoreNames.contains('terms')) d.createObjectStore('terms', { keyPath: 'id' });
       if (!d.objectStoreNames.contains('drugs')) d.createObjectStore('drugs', { keyPath: 'id' });
       if (!d.objectStoreNames.contains('grn')) d.createObjectStore('grn', { keyPath: 'ITEM_SEQ' });
+      if (!d.objectStoreNames.contains('inj')) d.createObjectStore('inj', { keyPath: 'ITEM_SEQ' });
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -2153,15 +2154,13 @@ const isCanceled = it => /취하|취소|말소/.test(gv(it, 'CANCEL_NAME', 'canc
 function prmsnIngr(it) {
   const main = gv(it, 'MAIN_ITEM_INGR', 'mainItemIngr');
   if (main) return [...new Set(main.split('|').map(x => x.replace(/\[[^\]]*\]/g, '').trim()).filter(Boolean))].join(', ');
-  const ingr = gv(it, 'INGR_NAME', 'ingrName');
-  if (ingr) return [...new Set(ingr.split('|').map(x => x.replace(/\[[^\]]*\]/g, '').trim()).filter(Boolean))].join(', ');
   const mat = gv(it, 'MATERIAL_NAME', 'materialName');
   return [...new Set(mat.split(';').map(x => (x.match(/성분명\s*:\s*([^|]+)/) || [])[1]).filter(Boolean).map(x => x.trim()))].join(', ');
 }
-function prmsnForm(full, chart) {
+function prmsnForm(full, chart, it0) {
   const t = full + ' ' + chart;
   const vol = +((full.match(/([\d.]+)\s*(?:ml|mL|㎖)/) || [])[1] || 0);
-  const inj = /주사|주(?![가-힣])|바이알|앰플|프리필드/.test(full) || /주사/.test(chart);
+  const inj = /주사|주(?![가-힣])|바이알|앰플|프리필드/.test(full) || /주사/.test(chart) || /\binj/i.test(gv(it0 || {}, 'ITEM_ENG_NAME'));
   if (/수액|대용량|백(?![가-힣])/.test(t) || (inj && vol >= 100)) return '수액';
   if (inj) return '주사제';
   if (/시럽|현탁|액(?![가-힣])|내용액/.test(full)) return '액제';
@@ -2179,7 +2178,7 @@ function mapPrmsn(it) {
   const paren = full.match(/\(([^()]*[가-힣][^()]*)\)\s*$/);
   const name = unitShort(paren ? full.slice(0, paren.index) : full).trim();
   const amt = (unitShort(full).match(/([\d.,]+)\s*(mg|mcg|g|mL|ml|IU|단위|%)/i) || [])[0] || '';
-  const form = prmsnForm(full, chart);
+  const form = prmsnForm(full, chart, it);
   const r = {
     name,
     ingr: unitShort(prmsnIngr(it) || (paren ? paren[1] : '')),
@@ -2241,8 +2240,9 @@ async function apiSearch(reset) {
   if (!q) { toast('약 이름을 넣어 주세요'); return; }
   if (reset) apiState = { q, page: 1, list: [], total: 0 };
   $('#apiMsg').textContent = '찾는 중…';
-  const local = apiSrc === 'grn' ? await loadGrn() : null;
-  if (local) {
+  const local = apiSrc === 'grn' ? await loadGrn() : await loadInj();
+  // 주사제 목록에 없으면(시럽·연고 등) 인터넷으로 찾기
+  if (local && !(apiSrc === 'prmsn' && !localSearch(local, q, 1).total)) {
     const { list, total } = localSearch(local, q, 80);
     apiState = { q, page: 1, list, total: list.length };
     renderApiList();
@@ -2392,40 +2392,69 @@ function localSearch(items, q, limit = 80) {
   return { list: out.slice(0, limit).map(x => x[2]), total: out.length };
 }
 const compactGrn = it => { const o = {}; for (const k of GRN_KEYS) { const v = gv(it, k, k.toLowerCase().replace(/_(\w)/g, (m, c) => c.toUpperCase())); if (v) o[k] = v; } return o; };
-async function downloadGrn() {
-  if (grnRun) return;
+// 주사제 목록: 중계 서버가 허가정보 전체를 훑으면서 주사제만 가볍게 골라 보내 줌
+const injMeta = () => { try { return JSON.parse(localStorage.getItem('hm_inj') || 'null'); } catch (e) { return null; } };
+const injReady = () => { const m = injMeta(); return !!(m && m.complete); };
+let injItems = null;
+async function loadInj() {
+  if (injItems) return injItems;
+  if (!injReady()) return null;
+  try { injItems = await dbAll('inj'); injItems.forEach(it => { it._n = squash(it.ITEM_NAME); }); } catch (e) { injItems = null; }
+  return injItems;
+}
+const DL = {
+  grn: { store: 'grn', path: '/grn', meta: 'hm_grn', size: 500, title: '식약처 약 목록 받는 중', unit: '개',
+    compact: compactGrn, doneMsg: '식약처 약 목록을 받았어요. 이제 검색이 바로 돼요', reset: () => { grnItems = null; } },
+  inj: { store: 'inj', path: '/prmsn-inj', meta: 'hm_inj', size: 100, title: '식약처 주사제 목록 받는 중', unit: '개 살펴봄',
+    compact: it => it, doneMsg: '주사제 목록을 받았어요. 이제 주사·기타 검색이 바로 돼요', reset: () => { injItems = null; } },
+};
+async function downloadGrn() { return downloadList('grn'); }
+async function downloadList(kind) {
+  if (grnRun) { toast('다른 목록을 받는 중이에요'); return; }
   if (!apiBase()) { toast('약품 검색 서버가 설정되지 않았어요'); return; }
-  grnRun = { stop: false, done: 0, total: 0 };
+  const C = DL[kind];
+  const setMeta = m => localStorage.setItem(C.meta, JSON.stringify(m));
+  grnRun = { stop: false, done: 0, total: 0, unit: C.unit, found: 0, kind };
+  $('#grnTitle').textContent = C.title;
   $('#grnBar').style.width = '0%'; $('#grnText').textContent = '목록 크기를 확인하는 중…';
   openModal('#grnBox');
   try {
-    const first = apiItems(await apiGetRaw('/grn', { pageNo: 1, numOfRows: 500 }));
+    const firstJ = await apiGetRaw(C.path, { pageNo: 1, numOfRows: C.size });
+    const first = apiItems(firstJ);
     const total = first.total;
     if (!total) throw new Error('목록이 비어 있어요');
-    const size = first.list.length < 500 && first.list.length < total ? first.list.length : 500;
+    // 주사제 목록은 고른 뒤 개수가 줄어들므로 "살펴본 줄 수"(scanned)로 묶음 크기를 정함
+    const got = kind === 'inj' ? +((firstJ.body || {}).scanned || C.size) : first.list.length;
+    const size = got < C.size && got < total ? got : C.size;
     const pages = Math.ceil(total / size);
     grnRun.total = total;
-    await dbClear('grn');
-    setGrnMeta({ complete: false, count: 0, date: Date.now() });
-    const save = async list => { const items = list.map(compactGrn).filter(x => x.ITEM_SEQ && x.ITEM_NAME); if (items.length) await dbPutMany('grn', items); grnRun.done += list.length; showGrnProgress(); };
-    await save(first.list);
+    await dbClear(C.store);
+    setMeta({ complete: false, count: 0, date: Date.now() });
+    const save = async (list, scanned) => {
+      const items = list.map(C.compact).filter(x => x.ITEM_SEQ && x.ITEM_NAME);
+      if (items.length) await dbPutMany(C.store, items);
+      grnRun.found += items.length; grnRun.done += kind === 'inj' ? scanned : list.length; showGrnProgress();
+    };
+    await save(first.list, got);
     let next = 2;
     const worker = async () => {
       while (!grnRun.stop && next <= pages) {
         const pg = next++;
         let ok = false;
         for (let t = 0; t < 3 && !ok && !grnRun.stop; t++) {
-          try { await save(apiItems(await apiGetRaw('/grn', { pageNo: pg, numOfRows: size })).list); ok = true; }
-          catch (e) { await new Promise(r => setTimeout(r, 1500 * (t + 1))); }
+          try {
+            const j = await apiGetRaw(C.path, { pageNo: pg, numOfRows: size });
+            await save(apiItems(j).list, Math.min(size, total - (pg - 1) * size)); ok = true;
+          } catch (e) { await new Promise(r => setTimeout(r, 1500 * (t + 1))); }
         }
         if (!ok && !grnRun.stop) throw new Error(`${pg}번째 묶음을 받지 못했어요`);
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-    if (grnRun.stop) { setGrnMeta({ complete: false, count: grnRun.done, date: Date.now() }); toast('받기를 멈췄어요. 설정에서 다시 받을 수 있어요'); }
-    else { setGrnMeta({ complete: true, count: await tx('grn', 'readonly', st => st.count()), date: Date.now() }); grnItems = null; toast('식약처 약 목록을 받았어요. 이제 검색이 바로 돼요'); }
+    if (grnRun.stop) { setMeta({ complete: false, count: grnRun.found, date: Date.now() }); toast('받기를 멈췄어요. 설정에서 다시 받을 수 있어요'); }
+    else { setMeta({ complete: true, count: await tx(C.store, 'readonly', st => st.count()), date: Date.now() }); C.reset(); toast(C.doneMsg); }
   } catch (e) {
-    setGrnMeta({ complete: false, count: grnRun ? grnRun.done : 0, date: Date.now() });
+    setMeta({ complete: false, count: grnRun ? grnRun.found : 0, date: Date.now() });
     toast('목록을 다 받지 못했어요. ' + (e.message === 'nosrv' || e.message === 'offline' ? apiErrText(e) : e.message));
   } finally {
     grnRun = null; closeModal('#grnBox'); if (tab === 'settings') renderSettings();
@@ -2435,7 +2464,9 @@ function showGrnProgress() {
   if (!grnRun || !grnRun.total) return;
   const pct = Math.min(100, Math.round(grnRun.done / grnRun.total * 100));
   $('#grnBar').style.width = pct + '%';
-  $('#grnText').textContent = `${grnRun.done.toLocaleString()} / ${grnRun.total.toLocaleString()}개 (${pct}%)`;
+  $('#grnText').textContent = grnRun.kind === 'inj'
+    ? `${grnRun.done.toLocaleString()} / ${grnRun.total.toLocaleString()}개 살펴봄 · 주사제 ${grnRun.found.toLocaleString()}개 (${pct}%)`
+    : `${grnRun.done.toLocaleString()} / ${grnRun.total.toLocaleString()}개 (${pct}%)`;
 }
 $('#grnStop').addEventListener('click', () => { if (grnRun) { grnRun.stop = true; $('#grnText').textContent = '멈추는 중…'; } });
 async function maybeAskGrn() {
@@ -2480,9 +2511,10 @@ async function bxSearch() {
   const src = bx.src;
   $('#bxList').innerHTML = ''; $('#bxMsg').textContent = '찾는 중…';
   try {
-    const local = src === 'grn' ? await loadGrn() : null;
+    let local = src === 'grn' ? await loadGrn() : await loadInj();
+    if (local && src === 'prmsn' && !localSearch(local, q, 1).total) local = null;
     let { list, total } = local ? localSearch(local, q, 40) : apiItems(await apiGet(SRC[src].path, { item_name: q, numOfRows: 30 }));
-    if (src === 'prmsn') { const raw = list.length; list = prmsnList(list); if (raw < 30) total = list.length; }
+    if (src === 'prmsn' && !local) { const raw = list.length; list = prmsnList(list); if (raw < 30) total = list.length; }
     if (!bx || bx.src !== src) return;
     bx.items = list;
     $('#bxList').innerHTML = list.map((it, i) => apiPickHTML(it, i, 'data-bi', src)).join('');
@@ -2962,7 +2994,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v3.0';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v3.1';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -3106,6 +3138,13 @@ function renderSettings() {
       : `<p class="hint">${m && !m.complete ? '받다가 멈췄어요. 다시 받아 주세요.<br>' : ''}목록을 폰에 받아 두면 약 검색이 바로 되고 인터넷 없이도 찾을 수 있어요. 처음 받을 때 몇 분 걸리고 저장공간을 몇 MB 써요 (와이파이 권장).</p>
          <div class="row-btns" style="margin-top:6px"><button class="btn primary" data-s="grnGet">목록 받기</button></div>`; })()}
   </section>
+  <section class="set"><h3>식약처 주사제 목록</h3>
+    ${(() => { const m = injMeta(); return m && m.complete
+      ? `<p class="hint">폰에 받아 둔 주사제: <b>${m.count.toLocaleString()}개</b> · ${ymd(m.date)} 받음<br>약품정보의 [주사·기타 검색]에서 주사제·수액이 폰 안에서 바로 찾아져요. 시럽·연고 등 다른 약은 계속 인터넷으로 찾아요.</p>
+         <div class="row-btns" style="margin-top:6px"><button class="btn" data-s="injDel">목록 지우기</button><button class="btn primary" data-s="injGet">새로 받기</button></div>`
+      : `<p class="hint">${m && !m.complete ? '받다가 멈췄어요. 다시 받아 주세요.<br>' : ''}식약처 허가 의약품 4만여 건을 훑어서 주사제·수액만 폰에 받아 둬요 (취하·취소된 약 제외). 저장공간은 몇 MB지만 다 훑는 데 몇 분 걸려요 (와이파이 권장).</p>
+         <div class="row-btns" style="margin-top:6px"><button class="btn primary" data-s="injGet">주사제 목록 받기</button></div>`; })()}
+  </section>
   <section class="set"><h3>약품 검색 서버</h3>
     <p class="hint">약품정보의 [식약처에서 검색]이 쓰는 중계 서버 주소예요. 관리자에게 받은 주소를 넣어 주세요.${DRUG_API_URL ? ' 비워 두면 기본 서버를 써요.' : ''}</p>
     <label class="fld">서버 주소<input id="apiUrl" inputmode="url" autocomplete="off" placeholder="${esc(DRUG_API_URL || 'https://○○○.workers.dev')}" value="${esc(settings.drugApi || '')}"></label>
@@ -3200,6 +3239,12 @@ $('#view-settings').addEventListener('click', async e => {
     }
     case 'medImport': $('#medFile').click(); break;
     case 'grnGet': downloadGrn(); break;
+    case 'injGet': downloadList('inj'); break;
+    case 'injDel':
+      if (await ask('폰에 받아 둔 주사제 목록을 지울까요?\n약품정보에 저장한 약은 그대로 남아요.', '지우기', true)) {
+        await dbClear('inj'); localStorage.removeItem('hm_inj'); injItems = null; renderSettings(); toast('목록을 지웠어요');
+      }
+      break;
     case 'grnDel':
       if (await ask('폰에 받아 둔 식약처 약 목록을 지울까요?\n약품정보에 저장한 약은 그대로 남아요.', '지우기', true)) {
         await dbClear('grn'); localStorage.removeItem('hm_grn'); grnItems = null; renderSettings(); toast('목록을 지웠어요');
