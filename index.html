@@ -271,6 +271,19 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .paste-box .dv-links a{background:var(--bg,#fff)}
 .fld input.filled,.fld textarea.filled{border-color:var(--accent);background:var(--accent-weak)}
 #pasteBox,#apiBox,#batchBox,#resolveBox,#grnBox{z-index:66}
+/* 근무표 연동 */
+.duty-bar{display:flex;align-items:flex-start;gap:10px;background:var(--accent-weak);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:14px;line-height:1.55}
+.duty-bar .dcode{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:9px;background:var(--accent);color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}
+.duty-bar .dtxt{flex:1;min-width:0}
+.duty-bar .dtxt b{color:var(--accent)}
+.duty-bar .dtxt small{display:block;color:var(--muted);font-size:12.5px}
+.duty-bar a{flex:none;font-size:12.5px;font-weight:700;color:var(--accent);text-decoration:none;padding:4px 8px;border-radius:8px;background:var(--bg,#fff)}
+.shift-badge{display:inline-block;font-size:11.5px;font-weight:800;color:#fff;background:var(--accent);border-radius:6px;padding:1px 6px;margin-right:6px}
+#shiftChips{flex-wrap:wrap;margin:6px 0 0}
+.ed-shift{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.ed-next{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);background:var(--surface);border-radius:10px;padding:7px 10px}
+.ed-next span{flex:1;min-width:0}
+.ed-next button{flex:none;color:var(--accent);font-weight:700;font-size:13px}
 .grn-track{height:10px;border-radius:99px;background:var(--surface);overflow:hidden;margin-top:10px}
 .grn-bar{height:100%;width:0;background:var(--accent);transition:width .3s}
 .rs-item{padding:10px 0;border-bottom:1px solid var(--line)}
@@ -381,7 +394,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 
   <main class="wrap">
     <section id="view-records">
+      <div id="dutyBar"></div>
       <div class="chips" id="catChips"></div>
+      <div class="chips hidden" id="shiftChips"></div>
       <div id="recList"></div>
       <div id="recMore" class="more-sentinel"></div>
       <p id="recEmpty" class="empty hidden"></p>
@@ -440,6 +455,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
     <div class="wrap">
       <div class="ed-when" id="edWhen"></div>
       <div class="ed-meta">
+        <div class="ed-shift hidden" id="edShift"></div>
+        <div class="ed-next hidden" id="edNext"></div>
         <div class="ed-cats" id="edCats"></div>
         <input class="ed-title" id="edTitleInput" placeholder="제목 (선택)" autocomplete="off">
       </div>
@@ -900,7 +917,7 @@ try {
 function saveSettings() { localStorage.setItem('hm_settings', JSON.stringify(settings)); }
 
 /* ───────── 상태 ───────── */
-const state = { cat: '', records: [], terms: [], drugs: [], q: '', tq: '', pq: '', dq: '', dpq: '', fColor: '', fShape: '' };
+const state = { cat: '', shift: '', records: [], terms: [], drugs: [], q: '', tq: '', pq: '', dq: '', dpq: '', fColor: '', fShape: '' };
 let tab = 'records';
 let recDirty = false;
 
@@ -1066,8 +1083,9 @@ let recFiltered = [], recShown = 0, lastKey = '';
 function renderRecords() {
   $('#recList').innerHTML = '';
   const q = state.q.trim().toLowerCase();
-  renderCatChips();
-  const base = state.cat ? state.records.filter(r => recCategory(r) === state.cat) : state.records;
+  renderCatChips(); renderShiftChips(); renderDutyBar();
+  let base = state.cat ? state.records.filter(r => recCategory(r) === state.cat) : state.records;
+  if (state.shift) base = base.filter(r => r.shift === state.shift);
   recFiltered = q ? base.filter(r => recordStrings(r).some(s => (s || '').toLowerCase().includes(q)) || r.blocks.some(b => (b.type === 'form' || b.type === 'table') && (b.name || '').toLowerCase().includes(q))) : base;
   recShown = 0; lastKey = '';
   const empty = $('#recEmpty');
@@ -1076,6 +1094,100 @@ function renderRecords() {
   appendRecords();
   updateCount();
 }
+
+/* ───────── 근무표 앱 연동 ─────────
+   같은 주소(polaris0705.github.io)라서 같은 브라우저면 근무표 앱 저장값(dutycal.v1)을 바로 읽음.
+   아이폰처럼 앱마다 저장공간이 따로면 근무표 앱에서 내보낸 파일을 불러와 hm_duty에 저장. */
+const DUTY_URL = location.origin + '/duty-calander/';
+const dnorm = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
+function dutyData() {
+  let a = null, b = null;
+  try { const v = JSON.parse(localStorage.getItem('dutycal.v1') || 'null'); if (v && v.months && Object.keys(v.months).length) a = { ...v, src: 'app', at: Math.max(0, ...Object.values(v.months).map(m => m.saved || 0)) }; } catch (e) {}
+  try { const v = JSON.parse(localStorage.getItem('hm_duty') || 'null'); if (v && v.months && Object.keys(v.months).length) b = { ...v, src: 'file', at: v.exportedAt || 0 }; } catch (e) {}
+  return a && b ? (a.at >= b.at ? a : b) : a || b;
+}
+const dutyLab = (D, code) => (D.settings && D.settings.labels && D.settings.labels[dnorm(code)]) || code;
+function dutyOff(D, code) {
+  const n = dnorm(code); if (!n) return true;
+  const ex = String((D.settings || {}).exclude || '').split(/[,/;]/).map(dnorm).filter(Boolean);
+  return ex.includes(n) || ['OF', 'OFF', '휴', '휴무', 'O', '연', '연차'].includes(n);
+}
+const dutyMonth = (D, date) => D.months[`${date.getFullYear()}-${pad2(date.getMonth() + 1)}`];
+function codeOn(D, name, date) { const M = dutyMonth(D, date); const p = M && M.people.find(x => x.name === name); return p ? p.codes[date.getDate()] || '' : ''; }
+function peopleOn(D, code, date, except) { const M = dutyMonth(D, date); return M ? M.people.filter(p => p.name !== except && dnorm(p.codes[date.getDate()]) === dnorm(code)).map(p => p.name) : []; }
+const toMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const shiftDef = (D, code) => ((D.settings || {}).shifts || []).find(x => dnorm(x.code) === dnorm(code));
+function currentShift(D, now = new Date()) {
+  if (!D || !D.me) return null;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  const yc = codeOn(D, D.me, y);
+  if (yc && !dutyOff(D, yc)) {   // 어젯밤 N처럼 날을 넘기는 근무가 아직 안 끝났으면 그 근무
+    const sd = shiftDef(D, yc), st = toMin(sd && sd.start), en = toMin(sd && sd.end);
+    if (st != null && en != null && en < st && mins < en) return { code: yc, date: y };
+  }
+  const tc = codeOn(D, D.me, now);
+  return tc ? { code: tc, date: new Date(now), off: dutyOff(D, tc) } : null;
+}
+const SHIFT_ORDER = ['D', 'E', 'N'];
+function nextShift(D, cur) {
+  if (!cur || cur.off) return null;
+  const i = SHIFT_ORDER.indexOf(dnorm(cur.code)); if (i < 0) return null;
+  const code = SHIFT_ORDER[(i + 1) % 3], date = new Date(cur.date);
+  if (code === 'D') date.setDate(date.getDate() + 1);
+  return { code, date, people: peopleOn(D, code, date, D.me) };
+}
+const shiftCodes = D => { const c = ((D && D.settings && D.settings.shifts) || []).map(x => x.code).filter(x => x && !/^반/.test(x)); return c.length ? c : SHIFT_ORDER; };
+const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+function renderDutyBar() {
+  const box = $('#dutyBar'); const D = dutyData();
+  if (!D || !D.me) { box.innerHTML = ''; return; }
+  const cur = currentShift(D);
+  if (!cur) { box.innerHTML = `<div class="duty-bar"><div class="dtxt">이번 달 근무표가 아직 없어요.<small>근무표 앱에서 이번 달 근무표를 올려 주세요.</small></div><a href="${esc(DUTY_URL)}">근무표</a></div>`; return; }
+  if (cur.off) { box.innerHTML = `<div class="duty-bar"><span class="dcode">${esc(dutyLab(D, cur.code))}</span><div class="dtxt">오늘은 쉬는 날이에요.</div><a href="${esc(DUTY_URL)}">근무표</a></div>`; return; }
+  const mates = peopleOn(D, cur.code, cur.date, D.me), nx = nextShift(D, cur);
+  box.innerHTML = `<div class="duty-bar"><span class="dcode">${esc(dutyLab(D, cur.code))}</span><div class="dtxt"><b>${md(cur.date)} ${esc(dutyLab(D, cur.code))} 근무</b> · 함께: ${mates.length ? esc(mates.join(', ')) : '없음'}` +
+    (nx ? `<small>다음 ${esc(dutyLab(D, nx.code))}(${md(nx.date)}): ${nx.people.length ? esc(nx.people.join(', ')) : '근무표에 없음'}</small>` : '') + `</div><a href="${esc(DUTY_URL)}">근무표</a></div>`;
+}
+function renderShiftChips() {
+  const box = $('#shiftChips');
+  const used = [...new Set(state.records.map(r => r.shift).filter(Boolean))];
+  if (!used.length) { box.classList.add('hidden'); box.innerHTML = ''; if (state.shift) state.shift = ''; return; }
+  box.classList.remove('hidden');
+  box.innerHTML = `<button class="chip ${state.shift ? '' : 'on'}" data-shift="">근무 전체</button>` + used.map(c => `<button class="chip ${state.shift === c ? 'on' : ''}" data-shift="${esc(c)}">${esc(c)}</button>`).join('');
+}
+$('#shiftChips').addEventListener('click', e => { const c = e.target.closest('[data-shift]'); if (!c) return; state.shift = c.dataset.shift; renderRecords(); window.scrollTo(0, 0); });
+function renderEdShift() {
+  const D = dutyData();
+  const box = $('#edShift'), nb = $('#edNext');
+  if (!D && !ed.shift) { box.classList.add('hidden'); nb.classList.add('hidden'); return; }
+  const codes = [...new Set([...shiftCodes(D), ...(ed.shift ? [ed.shift] : [])])];
+  box.classList.remove('hidden');
+  box.innerHTML = '근무 ' + codes.map(c => `<button class="chip ${ed.shift === c ? 'on' : ''}" data-eshift="${esc(c)}" type="button">${esc(c)}</button>`).join('');
+  const nx = D && ed.shift ? nextShift(D, { code: ed.shift, date: new Date(ed.shiftDate || ed.createdAt) }) : null;
+  if (nx && nx.people.length) {
+    nb.classList.remove('hidden');
+    nb.innerHTML = `<span>인계 받을 사람 · 다음 ${esc(nx.code)}(${md(nx.date)}): ${esc(nx.people.join(', '))}</span><button type="button" id="edNextIns">기록에 넣기</button>`;
+    $('#edNextIns').onclick = () => {
+      const line = `인계 받는 사람(${nx.code} ${md(nx.date)}): ${nx.people.join(', ')}`;
+      const tb = ed.blocks.find(b => b.type === 'text');
+      if (tb) tb.text = tb.text.trim() ? tb.text.replace(/\s+$/, '') + '\n' + line : line;
+      else ed.blocks.push({ type: 'text', text: line });
+      renderBlocks(); toast('기록에 넣었어요');
+    };
+  } else nb.classList.add('hidden');
+}
+$('#edShift').addEventListener('click', e => { const c = e.target.closest('[data-eshift]'); if (!c || !ed) return; ed.shift = ed.shift === c.dataset.eshift ? '' : c.dataset.eshift; renderEdShift(); });
+async function importDutyFile(file) {
+  try {
+    const v = JSON.parse(await file.text());
+    if (!v || v.app !== 'dutycal-share' || !v.months) { toast('근무표 앱에서 보낸 파일이 아니에요'); return; }
+    localStorage.setItem('hm_duty', JSON.stringify(v));
+    renderSettings(); renderDutyBar(); toast(`근무표를 불러왔어요${v.me ? ` · 나: ${v.me}` : ''}`);
+  } catch (e) { toast('파일을 읽지 못했어요'); }
+}
+window.addEventListener('focus', () => { if (tab === 'records') renderDutyBar(); });
+
 function renderCatChips() {
   const cats = categoryList();
   const box = $('#catChips');
@@ -1141,7 +1253,7 @@ function cardEl(r) {
   const long = recordWeight(r) > 16;
   const edited = r.updatedAt && r.updatedAt - r.createdAt > 60000;
   el.innerHTML =
-    `<div class="card-meta"><span>${r.category ? `<span class="cat-badge">${esc(r.category)}</span>` : ''}${timeLabel(r.createdAt)}</span>${edited ? `<span>수정 ${ymd(r.updatedAt).slice(5)} ${timeLabel(r.updatedAt)}</span>` : ''}</div>` +
+    `<div class="card-meta"><span>${r.shift ? `<span class="shift-badge">${esc(r.shift)}</span>` : ''}${r.category ? `<span class="cat-badge">${esc(r.category)}</span>` : ''}${timeLabel(r.createdAt)}</span>${edited ? `<span>수정 ${ymd(r.updatedAt).slice(5)} ${timeLabel(r.updatedAt)}</span>` : ''}</div>` +
     (r.title ? `<div class="card-title">${esc(r.title)}</div>` : '') +
     `<div class="card-body${long ? ' clamp' : ''}">${r.blocks.map(blockHTML).join('')}</div>` +
     (long ? '<button class="more" data-act="expand">펼치기</button>' : '') +
@@ -1179,7 +1291,7 @@ $('#recList').addEventListener('click', async e => {
 let ed = null;
 let lastField = null;
 let suppressLockUntil = 0;
-const edSnapshot = () => JSON.stringify([ed.category, ed.title, ed.blocks]) + '|' + ed.images.map(i => i.id).join(',');
+const edSnapshot = () => JSON.stringify([ed.category, ed.title, ed.shift, ed.blocks]) + '|' + ed.images.map(i => i.id).join(',');
 
 function markEditing() {
   $$('.card.editing').forEach(c => c.classList.remove('editing'));
@@ -1198,14 +1310,20 @@ function openEditor(r, mode) {
     blocks: r ? clone(r.blocks) : [{ type: 'text', text: '' }],
     category: r ? r.category || '' : (state.cat || (settings.categories || [])[0] || ''),
     title: r ? r.title || '' : '',
+    shift: r ? (mode === 'dup' ? '' : r.shift || '') : '',
+    shiftDate: r && mode === 'edit' ? r.shiftDate || null : null,
     importKey: mode === 'edit' && r ? r.importKey || '' : '',
     images: (r ? r.images : []).map(im => mode === 'dup' ? { ...im, id: uid() } : im),
   };
   if (!ed.blocks.length) ed.blocks.push({ type: 'text', text: '' });
   $('#edTitle').textContent = mode === 'edit' ? '기록 편집' : mode === 'dup' ? '복제한 기록' : '새 기록';
   $('#edWhen').textContent = mode === 'edit' ? fullDT(r.createdAt) + ' 작성' : mode === 'dup' ? `${fullDT(r.createdAt)} 기록을 복제했어요. 저장하면 새 기록으로 남아요.` : fullDT(now);
+  if (mode !== 'edit') {   // 새 기록·복제: 지금 내 근무를 자동으로
+    const D = dutyData(), cur = currentShift(D);
+    if (cur && !cur.off) { ed.shift = cur.code; ed.shiftDate = +cur.date; }
+  }
   $('#edTitleInput').value = ed.title;
-  renderEdCats();
+  renderEdCats(); renderEdShift();
   ed.orig = edSnapshot();
   lastField = null;
   $('#editor').classList.remove('hidden');
@@ -1318,11 +1436,13 @@ $('#edSave').addEventListener('click', async () => {
     : b.type === 'table' ? { type: 'table', name: b.name, cols: b.cols, rows: b.rows.map(r => b.cols.map((c, i) => String(r[i] || '').trim())).filter(r => r.some(Boolean)) }
     : { type: 'form', name: b.name, fields: b.fields.map(f => ({ label: f.label, value: f.value.replace(/\s+$/, '') })) });
   blocks = blocks.filter(b => b.type !== 'text' || b.text.trim());
-  const title = ed.title.trim();
+  let title = ed.title.trim();
   const hasContent = !!title || blocks.some(b => b.type === 'text' || (b.type === 'table' ? b.rows.length : b.fields.some(f => f.value.trim())));
   if (!hasContent && !ed.images.length) { toast('내용을 입력하거나 사진을 추가해 주세요'); return; }
   const mode = ed.mode, now = Date.now();
+  if (!title && ed.shift && (ed.category || '') === '인계') title = `${md(new Date(ed.shiftDate || now))} ${ed.shift} 인계`;
   const rec = { id: ed.id, createdAt: mode === 'edit' ? ed.createdAt : now, updatedAt: mode === 'edit' ? now : null, category: ed.category || '', title, blocks, images: ed.images };
+  if (ed.shift) { rec.shift = ed.shift; rec.shiftDate = ed.shiftDate || now; }
   if (ed.importKey) rec.importKey = ed.importKey;
   try { await dbPut('records', rec); }
   catch (err) { toast('저장하지 못했어요. 저장공간을 확인해 주세요'); return; }
@@ -2685,7 +2805,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.6';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.7';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -2766,6 +2886,16 @@ function renderSettings() {
       <button class="set-btn" data-s="sq">PIN 찾기용 보안 질문<small>${settings.sqHash ? '설정됨' : '설정 안 됨'}</small></button>
       <button class="set-btn" data-s="pinOff">PIN 잠금 끄기</button>`
       : '<button class="set-btn" data-s="pinOn">PIN 설정</button>'}
+  </section>
+  <section class="set"><h3>근무표 연결</h3>
+    ${(() => { const D = dutyData();
+      const st = !D ? '근무표 앱의 근무표를 찾지 못했어요. 같은 폰·같은 브라우저에서 근무표 앱을 쓰면 자동으로 연결돼요.'
+        : `${D.src === 'app' ? '근무표 앱과 연결됐어요' : `근무표 파일에서 불러왔어요 (${ymd(D.at)})`} · 나: <b>${esc(D.me || '정하지 않음')}</b><br>저장된 달: ${Object.keys(D.months).sort().map(k => esc(k.replace('-', '.'))).join(', ')}` + (D.me ? '' : '<br>근무표 앱에서 "나"를 골라 주세요.');
+      return `<p class="hint">${st}</p><p class="hint">연결되면 기록 목록 위에 오늘 근무·함께 일하는 사람이 보이고, 새 기록에 내 근무(D/E/N)가 붙고, 인계 받을 다음 근무자를 알려 줘요.</p>
+        <p class="hint">아이폰처럼 연결이 안 되면: 근무표 앱 메뉴 → <b>인계 메모로 근무표 보내기</b>로 파일을 받은 뒤 아래에서 불러오세요.</p>
+        <div class="row-btns" style="margin-top:6px"><a class="btn" href="${esc(DUTY_URL)}" style="text-align:center;text-decoration:none;color:inherit">근무표 열기</a><button class="btn primary" data-s="dutyFile">근무표 파일 불러오기</button></div>
+        ${localStorage.getItem('hm_duty') ? '<button class="set-btn" data-s="dutyClear">불러온 근무표 파일 지우기</button>' : ''}
+        <input type="file" id="dutyFile" accept="application/json,.json" hidden>`; })()}
   </section>
   <section class="set"><h3>카테고리</h3>
     <p class="hint">기록을 나누는 이름이에요. 기록 목록 위에서 카테고리별로 걸러 볼 수 있어요.</p>
@@ -2849,6 +2979,7 @@ function renderSettings() {
     <p class="ver">인계 메모 ${APP_VER}</p>
   </section>`;
   const bl = $('#bmLink'); if (bl) bl.setAttribute('href', bookmarkletCode());
+  $('#dutyFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importDutyFile(f); });
   $$('input[name="medMissing"]').forEach(r => r.addEventListener('change', () => { settings.medMissing = r.value; saveSettings(); }));
   $('#medFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importMedSheet(f); });
   $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
@@ -2876,6 +3007,10 @@ $('#view-settings').addEventListener('click', async e => {
       settings.templates.push(...add); saveSettings(); renderSettings(); toast(`서식 ${add.length}개를 넣었어요`);
       break;
     }
+    case 'dutyFile': $('#dutyFile').click(); break;
+    case 'dutyClear':
+      if (await ask('불러온 근무표 파일을 지울까요?', '지우기', true)) { localStorage.removeItem('hm_duty'); renderSettings(); renderDutyBar(); toast('지웠어요'); }
+      break;
     case 'catAdd': {
       settings.categories = $$('#catEdit input').map(i => i.value.trim()).filter(Boolean);
       settings.categories.push('');
@@ -3005,7 +3140,7 @@ async function importBackup(file) {
     for (const r of newR) {
       const images = [];
       for (const im of r.images || []) images.push({ id: im.id || uid(), w: im.w, h: im.h, blob: await (await fetch(im.data)).blob() });
-      recs.push(normRecord({ id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt || null, category: r.category || '', title: r.title || '', importKey: r.importKey, blocks: r.blocks, text: r.text, images }));
+      recs.push(normRecord({ id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt || null, category: r.category || '', title: r.title || '', importKey: r.importKey, shift: r.shift, shiftDate: r.shiftDate, blocks: r.blocks, text: r.text, images }));
     }
     const terms = newT.map(t => ({ id: t.id, term: t.term, pron: t.pron || '', full: t.full || '', ko: t.ko || '' }));
     const drugs = [];
