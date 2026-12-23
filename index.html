@@ -331,6 +331,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .api-item div span{display:block;font-size:12.5px;color:var(--muted)}
 .paste-btns{display:flex;gap:8px}
 .paste-btns .btn{flex:1}
+.src-tabs{display:flex;gap:6px;margin:4px 0 8px}.src-tabs button{flex:1;padding:7px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);font:inherit;font-size:14px}.src-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.inj-badge{flex:none;width:56px;height:32px;border-radius:6px;background:var(--surface);color:var(--accent);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
 #pasteText{width:100%;min-height:30vh;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;resize:vertical;outline:none;background:var(--bg,#fff);color:var(--text)}
 #pasteText:focus{border-color:var(--accent)}
 .sample-note{font-size:12.5px;color:var(--muted);background:var(--surface);border-radius:10px;padding:8px 10px;margin-top:10px}
@@ -526,8 +528,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
   <div class="dialog">
     <h3 id="deTitle">약품 추가</h3>
     <div class="paste-box">
-      <div class="paste-btns"><button class="btn primary" id="deApiBtn">식약처에서 검색</button><button class="btn" id="dePasteBtn" style="background:var(--bg,#fff)">붙여넣어 채우기</button></div>
-      <p class="hint"><b>식약처에서 검색</b>: 약 이름으로 찾아 고르면 생김새·사진까지 채워져요 (인터넷 필요).<br><b>붙여넣어 채우기</b>: 약학정보원 약 화면을 전체 복사한 뒤 누르면 칸이 채워져요.<br>복사가 막힌 화면은 <b>설정 → 다른 사이트에서 약 정보 보내기</b>의 북마크를 쓰세요.</p>
+      <div class="paste-btns"><button class="btn primary" id="deApiBtn">알약 검색</button><button class="btn primary" id="deApiInjBtn">주사·기타 검색</button></div>
+      <div class="paste-btns" style="margin-top:8px"><button class="btn" id="dePasteBtn" style="background:var(--bg,#fff)">붙여넣어 채우기</button></div>
+      <p class="hint"><b>알약 검색</b>: 정제·캡슐을 찾아 고르면 생김새·사진까지 채워져요.<br><b>주사·기타 검색</b>: 주사제·수액·시럽·연고 등을 찾아 성분·성상·저장방법을 채워요 (사진 없음, 인터넷 필요).<br><b>붙여넣어 채우기</b>: 약학정보원 약 화면을 전체 복사한 뒤 누르면 칸이 채워져요.<br>복사가 막힌 화면은 <b>설정 → 다른 사이트에서 약 정보 보내기</b>의 북마크를 쓰세요.</p>
       <div class="dv-links"><a id="deFindNedrug" href="https://nedrug.mfds.go.kr/" target="_blank" rel="noopener">의약품안전나라에서 찾기</a><a href="https://www.health.kr/" target="_blank" rel="noopener">약학정보원 열기</a></div>
     </div>
     <label class="fld">약품명 (상품명)<input id="deName" autocomplete="off" placeholder="예: 타이레놀정500mg"></label>
@@ -561,7 +564,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 <!-- 식약처 검색 -->
 <div id="apiBox" class="backdrop hidden">
   <div class="dialog">
-    <h3>식약처에서 약 찾기</h3>
+    <h3 id="apiTitle">식약처에서 약 찾기</h3>
     <form id="apiForm" class="api-row"><input id="apiQ" type="search" placeholder="약 이름 (예: 타이레놀)" autocomplete="off" enterkeyhint="search"><button class="btn primary" type="submit">검색</button></form>
     <p class="hint" id="apiMsg" style="margin-top:8px">상품명 일부만 넣어도 돼요. 자료: 식약처 의약품 낱알식별 정보</p>
     <div class="pick-list" id="apiList"></div>
@@ -575,6 +578,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
     <h3 id="bxTitle">약품 정보 업데이트</h3>
     <p class="hint" id="bxProg"></p>
     <div id="bxDrug" style="font-weight:700;font-size:17px;color:var(--accent)"></div>
+    <div class="src-tabs" id="bxSrc"><button type="button" data-src="grn" class="on">알약</button><button type="button" data-src="prmsn">주사·기타</button></div>
     <form id="bxForm" class="api-row"><input id="bxQ" type="search" autocomplete="off" placeholder="검색어"><button class="btn" type="submit">다시 검색</button></form>
     <p class="hint" id="bxMsg" style="margin-top:8px"></p>
     <div class="pick-list" id="bxList"></div>
@@ -2144,13 +2148,91 @@ function mapGrn(it) {
   r._seq = seq; r._img = gv(it, 'ITEM_IMAGE', 'itemImage'); r._ent = ent; r._chart = chart;
   return r;
 }
+// 의약품 제품 허가정보 (주사제·수액·시럽·연고 등 알약이 아닌 약)
+const isCanceled = it => /취하|취소|말소/.test(gv(it, 'CANCEL_NAME', 'cancelName'));
+function prmsnIngr(it) {
+  const main = gv(it, 'MAIN_ITEM_INGR', 'mainItemIngr');
+  if (main) return [...new Set(main.split('|').map(x => x.replace(/\[[^\]]*\]/g, '').trim()).filter(Boolean))].join(', ');
+  const ingr = gv(it, 'INGR_NAME', 'ingrName');
+  if (ingr) return [...new Set(ingr.split('|').map(x => x.replace(/\[[^\]]*\]/g, '').trim()).filter(Boolean))].join(', ');
+  const mat = gv(it, 'MATERIAL_NAME', 'materialName');
+  return [...new Set(mat.split(';').map(x => (x.match(/성분명\s*:\s*([^|]+)/) || [])[1]).filter(Boolean).map(x => x.trim()))].join(', ');
+}
+function prmsnForm(full, chart) {
+  const t = full + ' ' + chart;
+  const vol = +((full.match(/([\d.]+)\s*(?:ml|mL|㎖)/) || [])[1] || 0);
+  const inj = /주사|주(?![가-힣])|바이알|앰플|프리필드/.test(full) || /주사/.test(chart);
+  if (/수액|대용량|백(?![가-힣])/.test(t) || (inj && vol >= 100)) return '수액';
+  if (inj) return '주사제';
+  if (/시럽|현탁|액(?![가-힣])|내용액/.test(full)) return '액제';
+  if (/연고|크림|겔|로션/.test(full)) return '외용제';
+  if (/패치|패취|플라스타/.test(full)) return '패치';
+  if (/점안|점이|점비/.test(full)) return '점안·점이';
+  if (/흡입|에어로솔|네뷸/.test(full)) return '흡입제';
+  if (/좌제|좌약/.test(full)) return '좌제';
+  return '';
+}
+const ROUTE_OF = { '주사제': '', '수액': 'IV', '액제': 'PO', '외용제': '외용', '패치': '외용', '점안·점이': '점안', '흡입제': '흡입' };
+function mapPrmsn(it) {
+  const full = gv(it, 'ITEM_NAME', 'itemName');
+  const chart = gv(it, 'CHART', 'chart');
+  const paren = full.match(/\(([^()]*[가-힣][^()]*)\)\s*$/);
+  const name = unitShort(paren ? full.slice(0, paren.index) : full).trim();
+  const amt = (unitShort(full).match(/([\d.,]+)\s*(mg|mcg|g|mL|ml|IU|단위|%)/i) || [])[0] || '';
+  const form = prmsnForm(full, chart);
+  const r = {
+    name,
+    ingr: unitShort(prmsnIngr(it) || (paren ? paren[1] : '')),
+    cls: '',
+    strength: [amt.replace(/\s+/g, ''), form].filter(Boolean).join(' '),
+    route: ROUTE_OF[form] || '',
+    color: '', shape: '', imprint: '',
+  };
+  const seq = gv(it, 'ITEM_SEQ', 'itemSeq');
+  if (seq) r.link = 'https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=' + encodeURIComponent(seq);
+  const memo = [];
+  const rx = gv(it, 'ETC_OTC_CODE', 'etcOtcCode', 'ETC_OTC_NAME'); if (rx) memo.push('구분: ' + rx);
+  const ent = gv(it, 'ENTP_NAME', 'entpName'); if (ent) memo.push('제조/수입: ' + ent);
+  if (chart) memo.push('성상: ' + chart);
+  const st = gv(it, 'STORAGE_METHOD', 'storageMethod'); if (st) memo.push('저장방법: ' + st);
+  const pk = gv(it, 'PACK_UNIT', 'packUnit'); if (pk) memo.push('포장: ' + pk);
+  memo.push(`식약처 의약품 제품 허가정보에서 가져옴 (${new Date().toLocaleDateString('ko-KR')})`);
+  r.memo = memo.join('\n');
+  r._seq = seq; r._img = ''; r._ent = ent; r._chart = chart; r._form = form; r._rx = rx;
+  return r;
+}
+const SRC = {
+  grn: { path: '/grn', title: '식약처에서 알약 찾기', ph: '약 이름 (예: 타이레놀)', note: '자료: 식약처 의약품 낱알식별 정보 (정제·캡슐)', map: mapGrn },
+  prmsn: { path: '/prmsn', title: '식약처에서 주사·기타 약 찾기', ph: '약 이름 (예: 플라스마솔루션)', note: '자료: 식약처 의약품 제품 허가정보 (주사·수액·시럽·연고 등, 사진 없음)', map: mapPrmsn },
+};
+// 취하·취소된 약은 뒤로 (남은 게 없으면 그대로 보여 줌)
+function prmsnList(list) {
+  const ok = list.filter(it => !isCanceled(it));
+  return ok.length ? ok : list;
+}
+function apiPickHTML(it, i, attr, src) {
+  const m = SRC[src].map(it);
+  if (src === 'prmsn') {
+    const sub = [m._ent, m._form, m._chart && m._chart.slice(0, 40), isCanceled(it) && '취하·취소됨'].filter(Boolean).join(' · ');
+    return `<button class="pick api-item" ${attr}="${i}"><span class="inj-badge">${esc(m._form || '기타')}</span><div><b>${esc(gv(it, 'ITEM_NAME', 'itemName'))}</b><span>${esc(sub)}</span></div></button>`;
+  }
+  const look = [m.color, m.shape, m.imprint && `"${m.imprint}"`].filter(Boolean).join(' · ');
+  return `<button class="pick api-item" ${attr}="${i}">${m._img ? `<img src="${esc(m._img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<span class="dthumb" style="width:56px;height:32px;border-radius:6px">${pillSVG(m, 28)}</span>`}<div><b>${esc(gv(it, 'ITEM_NAME', 'itemName'))}</b><span>${esc([m._ent, look].filter(Boolean).join(' · '))}</span></div></button>`;
+}
+// 이름만 보고 주사·기타일 것 같은 약
+const looksNonPill = name => /주사|주(?![가-힣])|수액|시럽|현탁|연고|크림|겔|로션|패치|패취|점안|흡입|좌제|액(?![가-힣])|바이알|앰플/.test(String(name || ''));
+let apiSrc = 'grn';
 let apiState = { q: '', page: 1, list: [], total: 0 };
-function openApiSearch() {
+function openApiSearch(src) {
+  apiSrc = src === 'prmsn' ? 'prmsn' : 'grn';
+  const S = SRC[apiSrc];
   const n = $('#deName').value.trim();
   $('#apiQ').value = drugShort(n) || n;
+  $('#apiQ').placeholder = S.ph;
+  $('#apiTitle').textContent = S.title;
   $('#apiList').innerHTML = '';
   $('#apiMore').classList.add('hidden');
-  $('#apiMsg').textContent = apiBase() ? '상품명 일부만 넣어도 돼요. 자료: 식약처 의약품 낱알식별 정보' : apiErrText(new Error('nosrv'));
+  $('#apiMsg').textContent = apiBase() ? '상품명 일부만 넣어도 돼요. ' + S.note : apiErrText(new Error('nosrv'));
   openModal('#apiBox');
   if ($('#apiQ').value) apiSearch(true); else setTimeout(() => $('#apiQ').focus(), 60);
 }
@@ -2159,7 +2241,7 @@ async function apiSearch(reset) {
   if (!q) { toast('약 이름을 넣어 주세요'); return; }
   if (reset) apiState = { q, page: 1, list: [], total: 0 };
   $('#apiMsg').textContent = '찾는 중…';
-  const local = await loadGrn();
+  const local = apiSrc === 'grn' ? await loadGrn() : null;
   if (local) {
     const { list, total } = localSearch(local, q, 80);
     apiState = { q, page: 1, list, total: list.length };
@@ -2168,29 +2250,25 @@ async function apiSearch(reset) {
     return;
   }
   try {
-    const j = await apiGet('/grn', { item_name: apiState.q, pageNo: apiState.page, numOfRows: 20 });
+    const j = await apiGet(SRC[apiSrc].path, { item_name: apiState.q, pageNo: apiState.page, numOfRows: 20 });
     const { list, total } = apiItems(j);
-    apiState.list.push(...list); apiState.total = total;
+    apiState.list.push(...(apiSrc === 'prmsn' ? prmsnList(list) : list)); apiState.total = apiSrc === 'prmsn' && list.length < 20 ? apiState.list.length : total;
     renderApiList();
-    $('#apiMsg').textContent = apiState.list.length ? `${total}개 중 ${apiState.list.length}개 · 눌러서 고르세요` : '찾는 약이 없어요. 이름을 짧게 넣어 보세요.';
+    $('#apiMsg').textContent = apiState.list.length ? `${apiState.total}개 중 ${apiState.list.length}개 · 눌러서 고르세요` : '찾는 약이 없어요. 이름을 짧게 넣어 보세요.';
   } catch (e) { $('#apiMsg').textContent = apiErrText(e); }
 }
 function renderApiList() {
-  $('#apiList').innerHTML = apiState.list.map((it, i) => {
-    const m = mapGrn(it);
-    const look = [m.color, m.shape, m.imprint && `"${m.imprint}"`].filter(Boolean).join(' · ');
-    return `<button class="pick api-item" data-i="${i}">${m._img ? `<img src="${esc(m._img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<span class="dthumb" style="width:56px;height:32px;border-radius:6px">${pillSVG(m, 28)}</span>`}<div><b>${esc(gv(it, 'ITEM_NAME', 'itemName'))}</b><span>${esc([m._ent, look].filter(Boolean).join(' · '))}</span></div></button>`;
-  }).join('');
+  $('#apiList').innerHTML = apiState.list.map((it, i) => apiPickHTML(it, i, 'data-i', apiSrc)).join('');
   $('#apiMore').classList.toggle('hidden', apiState.list.length >= apiState.total);
 }
 $('#apiForm').addEventListener('submit', e => { e.preventDefault(); apiSearch(true); });
 $('#apiMore').addEventListener('click', () => { apiState.page++; apiSearch(false); });
 // 식약처 결과 하나 → 칸 값 + 사진
 // 식약처 결과 하나 → 바로 쓸 수 있는 칸 값 (낱알식별 정보만, 기다리지 않음)
-function apiBaseInfo(it) {
-  const r = mapGrn(it);
-  const extra = { seq: r._seq, img: r._img, otc: !/전문/.test(gv(it, 'ETC_OTC_NAME', 'etcOtcName')) };
-  ['_seq', '_img', '_ent', '_chart'].forEach(k => delete r[k]);
+function apiBaseInfo(it, src = 'grn') {
+  const r = SRC[src].map(it);
+  const extra = { seq: r._seq, img: r._img, otc: !/전문/.test(gv(it, 'ETC_OTC_NAME', 'etcOtcName', 'ETC_OTC_CODE', 'etcOtcCode')) };
+  ['_seq', '_img', '_ent', '_chart', '_form', '_rx'].forEach(k => delete r[k]);
   const ing = (r.ingr || '').split(/[\s,(]/)[0].replace(/(염산염|베실산염|푸마르산염|수화물|일수화물|나트륨|칼륨|칼슘)+$/, '');
   r.pron = [...new Set([drugShort(r.name), ing].filter(x => x && /[가-힣]/.test(x)))].join(' / ');
   return { r, extra };
@@ -2262,7 +2340,7 @@ function mergeOverwrite(cur, r) {
 $('#apiList').addEventListener('click', async e => {
   const b = e.target.closest('[data-i]'); if (!b) return;
   const it = apiState.list[+b.dataset.i]; if (!it) return;
-  const { r, extra } = apiBaseInfo(it);
+  const { r, extra } = apiBaseInfo(it, apiSrc);
   closeModal('#apiBox');
   const session = deSession;
   const cur = {};
@@ -2271,7 +2349,7 @@ $('#apiList').addEventListener('click', async e => {
   const { out, changed } = mergeOverwrite(cur, r);
   for (const [k, sel] of Object.entries(DE_FIELDS)) if (out[k] !== cur[k]) { $(sel).value = out[k] || ''; $(sel).classList.add('filled'); }
   deAlias = out.alias || '';
-  toast(`${changed}개 칸을 채웠어요. 사진·주의사항은 받는 대로 붙어요`);
+  toast(apiSrc === 'prmsn' ? `${changed}개 칸을 채웠어요` + (extra.otc && extra.seq ? '. 주의사항은 받는 대로 붙어요' : '') : `${changed}개 칸을 채웠어요. 사진·주의사항은 받는 대로 붙어요`);
   apiExtras(extra).then(async ex => {
     if (!ex.image && !Object.keys(ex.fields).length) return;
     if (deSession === session && !$('#drugEdit').classList.contains('hidden')) {
@@ -2287,7 +2365,8 @@ $('#apiList').addEventListener('click', async e => {
     }
   });
 });
-$('#deApiBtn').addEventListener('click', openApiSearch);
+$('#deApiBtn').addEventListener('click', () => openApiSearch('grn'));
+$('#deApiInjBtn').addEventListener('click', () => openApiSearch('prmsn'));
 
 /* ───────── 식약처 약 목록 전체를 폰에 받아 두기 ───────── */
 const GRN_KEYS = ['ITEM_SEQ', 'ITEM_NAME', 'ENTP_NAME', 'CHART', 'ITEM_IMAGE', 'PRINT_FRONT', 'PRINT_BACK', 'DRUG_SHAPE', 'COLOR_CLASS1', 'COLOR_CLASS2', 'LENG_LONG', 'LENG_SHORT', 'THICK', 'CLASS_NAME', 'ETC_OTC_NAME', 'FORM_CODE_NAME'];
@@ -2369,12 +2448,12 @@ async function maybeAskGrn() {
 
 /* 정보 비어 있는 약 한꺼번에 업데이트 */
 let bx = null;
-const needsInfo = d => !d.color && !d.shape && !(d.images && d.images.length);
+const needsInfo = d => !d.color && !d.shape && !(d.images && d.images.length) && !/허가정보에서 가져옴/.test(d.memo || '');
 $('#batchBtn').addEventListener('click', () => {
   if (!apiBase()) { toast('약품 검색 서버가 설정되지 않았어요'); return; }
   const list = sortDrugList(state.drugs.filter(needsInfo), 'abc');
   if (!list.length) { toast('정보가 비어 있는 약이 없어요'); return; }
-  bx = { list, i: 0, done: 0, items: [] };
+  bx = { list, i: 0, done: 0, items: [], src: 'grn' };
   openModal('#batchBox'); bxShow();
 });
 async function bxShow() {
@@ -2384,20 +2463,29 @@ async function bxShow() {
   $('#bxProg').textContent = `${bx.i + 1} / ${bx.list.length} · 맞는 약을 고르면 바로 저장돼요 (원래 내용은 메모에)`;
   $('#bxDrug').textContent = d.name + (d.cls ? ` · ${d.cls}` : '');
   $('#bxQ').value = drugShort(d.name).replace(/\(.*?\)/g, '').trim() || d.name;
+  bxSetSrc(looksNonPill(d.name) ? 'prmsn' : 'grn');
   await bxSearch();
 }
+function bxSetSrc(src) {
+  if (!bx) return;
+  bx.src = src;
+  $('#bxSrc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+}
+$('#bxSrc').addEventListener('click', e => {
+  const b = e.target.closest('[data-src]'); if (!b || !bx || bx.src === b.dataset.src) return;
+  bxSetSrc(b.dataset.src); bxSearch();
+});
 async function bxSearch() {
   const q = $('#bxQ').value.trim();
+  const src = bx.src;
   $('#bxList').innerHTML = ''; $('#bxMsg').textContent = '찾는 중…';
   try {
-    const local = await loadGrn();
-    const { list, total } = local ? localSearch(local, q, 40) : apiItems(await apiGet('/grn', { item_name: q, numOfRows: 30 }));
+    const local = src === 'grn' ? await loadGrn() : null;
+    let { list, total } = local ? localSearch(local, q, 40) : apiItems(await apiGet(SRC[src].path, { item_name: q, numOfRows: 30 }));
+    if (src === 'prmsn') { const raw = list.length; list = prmsnList(list); if (raw < 30) total = list.length; }
+    if (!bx || bx.src !== src) return;
     bx.items = list;
-    $('#bxList').innerHTML = list.map((it, i) => {
-      const m = mapGrn(it);
-      const look = [m.color, m.shape, m.imprint && `"${m.imprint}"`].filter(Boolean).join(' · ');
-      return `<button class="pick api-item" data-bi="${i}">${m._img ? `<img src="${esc(m._img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<span class="dthumb" style="width:56px;height:32px;border-radius:6px">${pillSVG(m, 28)}</span>`}<div><b>${esc(gv(it, 'ITEM_NAME', 'itemName'))}</b><span>${esc([m._ent, look].filter(Boolean).join(' · '))}</span></div></button>`;
-    }).join('');
+    $('#bxList').innerHTML = list.map((it, i) => apiPickHTML(it, i, 'data-bi', src)).join('');
     $('#bxMsg').textContent = list.length ? `${total}개 결과${total > list.length ? ` 중 ${list.length}개` : ''}` : '결과가 없어요. 검색어를 짧게 바꿔 보거나 건너뛰세요.';
   } catch (e) { $('#bxMsg').textContent = apiErrText(e); }
 }
@@ -2408,7 +2496,7 @@ $('#bxList').addEventListener('click', async e => {
   const b = e.target.closest('[data-bi]'); if (!b || !bx) return;
   const it = bx.items[+b.dataset.bi]; const d = bx.list[bx.i];
   try {
-    const { r, extra } = apiBaseInfo(it);
+    const { r, extra } = apiBaseInfo(it, bx.src);
     const { out } = mergeOverwrite(d, r);
     const item = { ...out, images: d.images || [], updatedAt: Date.now() };
     await dbPut('drugs', item);
@@ -2846,7 +2934,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.8';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.9';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;

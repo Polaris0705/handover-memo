@@ -13,12 +13,14 @@
  * 주소
  *  - /grn?item_name=타이레놀   의약품 낱알식별 정보 (이름·색·모양·각인·사진)
  *  - /easy?item_seq=…          의약품개요정보 e약은요 (일반의약품의 효능·주의사항·보관법)
+ *  - /prmsn?item_name=…        의약품 제품 허가정보 (주사제·수액·시럽·연고 등 모든 허가 의약품의 성분·성상·저장방법)
  *  - /img?u=<사진 주소>          식약처 알약 사진 받기
  *  - /raw/1471000/…            식약처 API 경로를 그대로 부르기 (점검용)
  */
 const ROUTES = {
   '/grn': '1471000/MdcinGrnIdntfcInfoService03/getMdcinGrnIdntfcInfoList03',
   '/easy': '1471000/DrbEasyDrugInfoService/getDrbEasyDrugList',
+  '/prmsn': '1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08',
 };
 const DAY = 86400;
 
