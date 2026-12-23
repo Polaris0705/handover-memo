@@ -270,7 +270,14 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 .paste-box .dv-links{margin-top:8px}
 .paste-box .dv-links a{background:var(--bg,#fff)}
 .fld input.filled,.fld textarea.filled{border-color:var(--accent);background:var(--accent-weak)}
-#pasteBox,#apiBox,#batchBox{z-index:66}
+#pasteBox,#apiBox,#batchBox,#resolveBox{z-index:66}
+.rs-item{padding:10px 0;border-bottom:1px solid var(--line)}
+.rs-item b{display:block;font-size:16px;color:var(--accent)}
+.rs-item span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.rs-item small{display:block;font-size:12px;color:var(--muted);opacity:.8}
+.rs-opts{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:8px;font-size:15px}
+.rs-opts label{display:flex;gap:6px;align-items:center}
+.rs-in{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px;outline:none;background:var(--bg,#fff);color:var(--text)}
 /* 카테고리 · 제목 · 표 */
 #catChips{flex-wrap:wrap;margin:10px 0 0}
 .chip small{opacity:.75;margin-left:3px}
@@ -553,6 +560,16 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
     <p class="hint" id="bxMsg" style="margin-top:8px"></p>
     <div class="pick-list" id="bxList"></div>
     <div class="row-btns"><button class="btn" id="bxStop">그만하기</button><button class="btn primary" id="bxSkip">건너뛰기</button></div>
+  </div>
+</div>
+
+<!-- 해당환자 확인 -->
+<div id="resolveBox" class="backdrop hidden" data-noclose>
+  <div class="dialog">
+    <h3>해당환자 확인</h3>
+    <p class="hint">아래 이름은 호수를 바로 정할 수 없어요.</p>
+    <div id="rsList"></div>
+    <div class="row-btns"><button class="btn" id="rsCancel">불러오기 취소</button><button class="btn primary" id="rsOk">확인</button></div>
   </div>
 </div>
 
@@ -2254,44 +2271,114 @@ async function readSheetFile(file) {
   if (/\.xls$/.test(name)) throw new Error('예전 엑셀 형식(.xls)은 읽을 수 없어요. 엑셀에서 "다른 이름으로 저장 → .xlsx"로 저장해 주세요');
   return readXlsx(await file.arrayBuffer());
 }
-/* 약물처방 표 해석: 머리글 줄을 찾고 환자별로 묶음 */
-const MED_HEAD = { room: /^(호수|호실|병실|호)$/, name: /^(성명|이름|환자명|환자)$/, drug: /^(약이름|약품명|약명|약품|약)$/, treat: /^(치료명|효능|효능효과|적응증|분류)$/, store: /^(보관|보관방법|보관법)$/ };
+/* 약물처방 표 해석: 머리글 줄을 찾고 줄마다 [그 줄 환자 + 해당환자] 로 나눔 */
+const MED_HEAD = { room: /^(호수|호실|병실|호)$/, name: /^(성명|이름|환자명|환자)$/, drug: /^(약이름|약품명|약명|약품|약)$/, treat: /^(치료명|효능|효능효과|적응증|분류)$/, store: /^(보관|보관방법|보관법)$/, who: /^(해당환자|대상환자|해당자|투약환자)$/ };
 function parseMedTable(rows) {
   const norm = s => String(s || '').replace(/\s+/g, '');
   const hi = rows.findIndex(r => r && r.some(c => MED_HEAD.drug.test(norm(c))));
   if (hi < 0) throw new Error('"약이름" 머리글을 찾지 못했어요');
   const head = rows[hi].map(c => String(c || '').trim());
   const idx = k => head.findIndex(h => MED_HEAD[k].test(norm(h)));
-  const iRoom = idx('room'), iName = idx('name'), iDrug = idx('drug'), iTreat = idx('treat'), iStore = idx('store');
-  const colIdx = head.map((h, i) => i).filter(i => i !== iRoom && i !== iName && head[i]);
+  const iRoom = idx('room'), iName = idx('name'), iDrug = idx('drug'), iTreat = idx('treat'), iStore = idx('store'), iWho = idx('who');
+  const colIdx = head.map((h, i) => i).filter(i => i !== iRoom && i !== iName && i !== iWho && head[i]);
   const cols = colIdx.map(i => head[i]);
-  const groups = new Map(); let room = '', pname = '';
-  const drugs = new Map();
+  const entries = [], roster = [], drugs = new Map();
+  let room = '', pname = '';
   for (const r of rows.slice(hi + 1)) {
     if (!r || !r.some(c => String(c || '').trim())) continue;
     const nr = iRoom >= 0 ? String(r[iRoom] || '').trim() : '', nn = iName >= 0 ? String(r[iName] || '').trim() : '';
     if (nr) room = nr;
     if (nn) pname = nn;
+    if (pname) roster.push([room, pname]);
     const cells = colIdx.map(i => String(r[i] || '').trim());
     if (!cells.some(Boolean)) continue;
-    const key = room + '|' + pname;
-    if (!groups.has(key)) groups.set(key, { room, name: pname, rows: [] });
-    groups.get(key).rows.push(cells);
-    const dn = String(r[iDrug] || '').trim();
+    const who = iWho >= 0 ? String(r[iWho] || '').split(',').map(x => x.trim()).filter(Boolean) : [];
+    const dn = iDrug >= 0 ? String(r[iDrug] || '').trim() : '';
+    entries.push({ room, name: pname, cells, who, drug: dn });
     if (dn && !drugs.has(dn)) drugs.set(dn, { name: dn, treat: iTreat >= 0 ? String(r[iTreat] || '').trim() : '', store: iStore >= 0 ? String(r[iStore] || '').trim() : '' });
   }
-  const patients = [...groups.values()].filter(g => g.name || g.room);
-  patients.forEach(p => fixTableDates({ cols, rows: p.rows }));
-  return { cols, patients, drugs: [...drugs.values()] };
+  entries.forEach(e => { const t = { cols, rows: [e.cells] }; fixTableDates(t); e.cells = t.rows[0]; });
+  return { cols, entries, roster, drugs: [...drugs.values()] };
 }
-
+/* 해당환자 이름 확인 창: 동명이인은 호수 고르기, 못 찾은 이름은 호수 입력 */
+function resolveNames(items) {
+  return new Promise(res => {
+    $('#rsList').innerHTML = items.map((it, i) => it.rooms.length > 1
+      ? `<div class="rs-item"><b>${esc(it.name)}</b><span>같은 이름이 ${it.rooms.length}명이에요. 해당하는 호수를 모두 골라 주세요 (안 고르면 건너뜀)</span><small>${esc(it.drugs.join(', '))}</small><div class="rs-opts">${it.rooms.map(rm => `<label><input type="checkbox" data-rs="${i}" value="${esc(rm)}">${esc(rm || '호수 없음')}</label>`).join('')}</div></div>`
+      : `<div class="rs-item"><b>${esc(it.name)}</b><span>호수를 찾지 못했어요. 호수를 적어 주세요 (비워 두면 이름만으로 기록)</span><small>${esc(it.drugs.join(', '))}</small><input class="rs-in" data-rsi="${i}" inputmode="numeric" autocomplete="off" placeholder="예: 301"></div>`).join('');
+    openModal('#resolveBox');
+    const done = ok => {
+      closeModal('#resolveBox');
+      $('#rsOk').onclick = $('#rsCancel').onclick = null;
+      if (!ok) return res(null);
+      const map = new Map();
+      items.forEach((it, i) => {
+        if (it.rooms.length > 1) map.set(it.name, $$(`#rsList input[data-rs="${i}"]:checked`).map(x => x.value));
+        else map.set(it.name, [($(`#rsList input[data-rsi="${i}"]`).value || '').trim()]);
+      });
+      res(map);
+    };
+    $('#rsOk').onclick = () => done(true);
+    $('#rsCancel').onclick = () => done(false);
+  });
+}
 async function importMedSheet(file) {
   let parsed;
   try { parsed = parseMedTable(await readSheetFile(file)); }
   catch (e) { toast('엑셀을 읽지 못했어요. ' + e.message); return; }
-  const { cols, patients, drugs } = parsed;
-  if (!patients.length) { toast('환자 줄을 찾지 못했어요. 호수·성명 칸을 확인해 주세요'); return; }
+  const { cols, entries, roster, drugs } = parsed;
+  if (!entries.length) { toast('약 줄을 찾지 못했어요. 엑셀 내용을 확인해 주세요'); return; }
   const CAT = MED_CAT;
+  // 이름 → 호수 목록 (엑셀 호수·성명 칸 + 이미 있는 약물처방 기록 제목)
+  const nk = n => String(n || '').replace(/\s+/g, '');
+  const rooms = new Map();
+  const addRoom = (rm, nm) => { if (!nm) return; const k = nk(nm); if (!rooms.has(k)) rooms.set(k, { name: nm, set: new Set() }); rooms.get(k).set.add(rm || ''); };
+  roster.forEach(([rm, nm]) => addRoom(rm, nm));
+  const xlNames = new Set(roster.map(([, nm]) => nk(nm)));
+  for (const r of state.records) {
+    if (r.category !== CAT) continue;
+    const m = /^(.+?)\(([^()]+)\)$/.exec(r.title || '');
+    if (m && !xlNames.has(nk(m[1]))) addRoom(m[2].trim(), m[1].trim());
+  }
+  // 이름만 있고 호수도 있는 경우(엑셀 쪽) 빈 호수는 후보에서 뺌
+  for (const v of rooms.values()) if (v.set.size > 1) v.set.delete('');
+  // 해당환자 이름 정리 → 확인 필요한 이름 모으기
+  const ask2 = new Map();
+  for (const e of entries) for (const w of e.who) {
+    const inl = /^(.+?)\s*\(([^()]+)\)$/.exec(w);
+    if (inl) continue;
+    const info = rooms.get(nk(w));
+    const cand = info ? [...info.set] : [];
+    if (cand.length === 1) continue;
+    if (!ask2.has(nk(w))) ask2.set(nk(w), { name: w, rooms: cand, drugs: [] });
+    const dn = e.drug || e.cells.find(Boolean); const it = ask2.get(nk(w)); if (dn && !it.drugs.includes(dn) && it.drugs.length < 4) it.drugs.push(dn);
+  }
+  let picked = new Map();
+  if (ask2.size) { picked = await resolveNames([...ask2.values()]); if (!picked) return; }
+  const targetsOf = w => {
+    const inl = /^(.+?)\s*\(([^()]+)\)$/.exec(w);
+    if (inl) return [[inl[2].trim(), inl[1].trim()]];
+    const info = rooms.get(nk(w));
+    const cand = info ? [...info.set] : [];
+    if (cand.length === 1) return [[cand[0], info.name]];
+    return (picked.get(w) || picked.get([...picked.keys()].find(k => nk(k) === nk(w))) || []).map(rm => [rm, w]);
+  };
+  // 환자별로 묶기 (그 줄 환자 + 해당환자, 같은 줄에서 겹치면 한 번만)
+  const groups = new Map();
+  for (const e of entries) {
+    const tg = [];
+    if (e.name || e.room) tg.push([e.room, e.name]);
+    for (const w of e.who) tg.push(...targetsOf(w));
+    const seen = new Set();
+    for (const [rm, nm] of tg) {
+      const key = rm + '|' + nk(nm);
+      if (seen.has(key)) continue; seen.add(key);
+      if (!groups.has(key)) groups.set(key, { room: rm, name: nm, rows: [] });
+      groups.get(key).rows.push([...e.cells]);
+    }
+  }
+  const patients = [...groups.values()];
+  if (!patients.length) { toast('환자를 찾지 못했어요. 호수·성명·해당환자 칸을 확인해 주세요'); return; }
   const keyOf = p => 'med:' + p.room + '|' + p.name;
   const titleOf = p => p.name ? (p.room ? `${p.name}(${p.room})` : p.name) : `${p.room}호`;
   const existing = state.records.filter(r => r.category === CAT);
@@ -2491,7 +2578,7 @@ syncThemeColor();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor); } catch (e) {}
 
 /* ───────── 새 버전 알림 ───────── */
-const APP_VER = 'v2.4';   // sw.js의 VER와 같이 올리기
+const APP_VER = 'v2.5';   // sw.js의 VER와 같이 올리기
 const verNum = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const isNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let swReg = null;
@@ -2579,7 +2666,7 @@ function renderSettings() {
     <div class="row-btns" style="margin-top:6px"><button class="btn" data-s="catAdd">+ 추가</button><button class="btn primary" data-s="catSave">저장</button></div>
   </section>
   <section class="set"><h3>약물처방 엑셀 불러오기</h3>
-    <p class="hint">호수 · 성명 · 약이름 · 치료명 · 해당환자 · 보관 칸이 있는 엑셀(.xlsx)이나 CSV를 고르면, 환자마다 <b>약물처방</b> 기록(제목: 이름(호수))을 표로 만들고 약은 약품정보에 추가해요. 같은 환자의 약물처방 기록은 새 내용으로 바뀌어요.</p>
+    <p class="hint">호수 · 성명 · 약이름 · 치료명 · 해당환자 · 보관 칸이 있는 엑셀(.xlsx)이나 CSV를 고르면, 그 줄의 환자와 해당환자(쉼표로 구분) 모두에게 <b>약물처방</b> 기록(제목: 이름(호수))을 표로 만들고 약은 약품정보에 추가해요. 같은 환자의 약물처방 기록은 새 내용으로 바뀌어요.</p>
     <div class="fld" style="margin:6px 0 0">새 엑셀에 없는 환자의 약물처방 기록은</div>
     <div class="radio-row">
       <label><input type="radio" name="medMissing" value="keep" ${settings.medMissing !== 'delete' ? 'checked' : ''}> 그대로 두기</label>
@@ -3025,7 +3112,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (askBox) { const c = askBox.querySelector('[data-v="0"]'); if (c) c.click(); return; }
     const open = $$('.backdrop:not(.hidden)').pop();
-    if (open) { if (!(open.id === 'sqModal' && sqRequired)) open.classList.add('hidden'); return; }
+    if (open) { if (!('noclose' in open.dataset) || (open.id === 'sqModal' && !sqRequired)) open.classList.add('hidden'); return; }
     if (!$('#viewer').classList.contains('hidden')) { $('#viewer').classList.add('hidden'); return; }
     if (ed) $('#edCancel').click();
     return;
