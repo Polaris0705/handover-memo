@@ -75,7 +75,7 @@ export default {
       const ok = r.ok && text.trim().startsWith('{');
       return new Response(ok ? text : JSON.stringify({ error: '식약처 API 오류', status: r.status, detail: text.slice(0, 500) }), {
         status: ok ? 200 : 502,
-        headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': ok ? `public, max-age=${DAY}` : 'no-store' },
+        headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': ok ? `public, max-age=${DAY * 7}` : 'no-store' },
       });
     }, cors);
   },
